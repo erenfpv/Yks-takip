@@ -2,10 +2,19 @@
 
 Bu dosya uygulamanın sözleşmesidir. Burada yazmayan bir özellik eklenmez.
 
-## 1. Amaç
-YKS'ye hazırlanan öğrenci dersini seçer, kronometreyi başlatır, durdurur. Kayıtları bütün cihazlarında aynı görünür.
+| Bölüm | Durum |
+|---|---|
+| 2. İlk sürüm (giriş, kronometre, kayıt listesi, kalan gün, eşitleme) | yapıldı |
+| 3. — 1. parça: üç sekme ve Denemelerim | yapıldı |
+| 3. — 2. parça: Haftalık Programım | bekliyor |
+| 3. — 3. parça: Programın grafikleri | bekliyor |
 
-## 2. İlk sürümde olanlar
+Parçalar sırayla ve ayrı ayrı yapılır. Kullanıcı "2. parçayı yap" demeden 2. parçaya başlanmaz.
+
+## 1. Amaç
+YKS'ye hazırlanan öğrenci çalışma süresini tutar, denemelerini kaydedip gidişini görür, haftalık programını izler. Kayıtları bütün cihazlarında aynı görünür.
+
+## 2. İlk sürüm (Kronometre sekmesi ve hesap)
 
 ### Kayıt ve giriş
 - E-posta ve parola ile hesap açılır, girilir, çıkılır. Parola unutulursa e-postayla yenileme bağlantısı istenir.
@@ -61,10 +70,136 @@ YKS'ye hazırlanan öğrenci dersini seçer, kronometreyi başlatır, durdurur. 
 - Yalnızca koyu tema, sade. Telefon ve tablette rahat okunur, büyük düğmeler.
 - Ana ekrana eklenince tam ekran açılır.
 
-## 3. İlk sürümde olmayanlar
-Pomodoro, duraklatma, elle kayıt ekleme, konu ve soru sayısı, grafik, hedef, bildirim, arkadaş sıralaması, alan değiştirme, ziyaretçi istatistiği (Google Analytics).
+## 3. Üç parça
 
-## 4. Teknik
+### Ekran düzeni
+- En üstte yan yana üç sekme: solda "Denemelerim", ortada "Kronometre", sağda "Haftalık Programım".
+- Uygulama açılınca "Kronometre" gelir. İlk sürümdeki ana ekran olduğu gibi bu sekmededir.
+- Sekmeye basınca o sayfa açılır, hangi sekmede olunduğu belli olur. Sekme değişince kronometre durmaz, yarım kalmış yazı silinmez.
+- Üç sekme telefonda tek satıra sığar, iPhone'da üstteki çentiğin altında kalmaz.
+- Başka menü yoktur. Ayarlar ve çıkış köşedeki küçük simgededir: e-posta, alan ve "Hesaptan çık".
+
+### 1. PARÇA: ÜÇ SEKME VE DENEMELERİM
+2. parça yapılana kadar "Haftalık Programım" sayfasında "Yakında" yazar.
+
+**Sayfa düzeni**, yukarıdan aşağıya:
+1. **Genel net grafiği:** denemelerin toplam neti, tarih sırasıyla. TYT, AYT ve branş ayrı grafiktedir.
+   - TYT'de "Sosyal dahil / Sosyal hariç" seçimi vardır, açılışta "hariç" gelir. Sosyal'i olmayan deneme "dahil" grafiğine girmez.
+   - Toplama giren bir dersi (Sosyal dışında) hiç girilmemiş TYT ya da AYT denemesi grafiğe konmaz, çünkü toplamı olduğundan düşük görünür. Grafiğin altında kaç denemenin bu yüzden konmadığı yazar.
+   - Branşta her dersin grafiği ayrıdır; hangi dersin görüneceği seçilir.
+2. **Ders grafikleri:** her dersin bütün denemelerdeki neti ayrı grafiktedir. TYT ile AYT ayrı bakılır. Branş denemeleri de girer, noktası farklı görünür. Net yerine yüzde olarak da görülebilir.
+3. **Deneme listesi:** tarih, ad, toplam net. Denemeye basınca kendi sayfası açılır.
+
+**Denemenin kendi sayfası:** ders ders doğru-yanlış-boş grafiği, ders ders net grafiği, ders ders başarı yüzdesi grafiği (net / soru sayısı), altında bütün sayılar tablo hâlinde. Buradan düzeltilir ve silinir; silmeden önce sorulur. Telefonun geri hareketi listeye döndürür; formda yazılmış bir şey varsa önce sorar. Başka sekmedeyken geri hareketi yarım formu silmez, forma döndürür.
+
+**Deneme ekleme**
+- Tür: TYT, AYT, TYT Branş, AYT Branş. Ayrıca tarih, ad, süre (dakika), not. Süre ve not boş olabilir.
+- Doğru ve yanlış yazılır, boşu uygulama bulur. Net = doğru − yanlış / 4. Net eksi çıkabilir. Girilmeyen ders 0 sayılmaz.
+- Alt dallar isteğe bağlıdır. Bir ders girilmemiş ama bütün alt dalları girilmişse dersin sonucu alt dalların toplamıdır.
+- TYT ve AYT'de soru sayıları sabittir. Branşta aynı sayılar hazır gelir ama değiştirilebilir.
+
+| Tür | Dersler | Alt dallar |
+|---|---|---|
+| TYT (herkes) | Türkçe 40, Sosyal 20, Matematik 40, Fen 20 | Temel Matematik 30, Geometri 10, Fizik 7, Kimya 7, Biyoloji 6 |
+| AYT sayısal | Matematik 40, Fen 40 | Temel Matematik 30, Geometri 10, Fizik 14, Kimya 13, Biyoloji 13 |
+| AYT eşit ağırlık | Matematik 40, Edebiyat-Sosyal 1 40 | Temel Matematik 30, Geometri 10 |
+| AYT sözel | Edebiyat-Sosyal 1 40, Sosyal 2 40 | — |
+| YDT dil (AYT yerine) | Yabancı Dil 80 | — |
+
+- Alt dal sayıları ders sayılarıyla çelişiyorsa (örneğin Geometri yanlışı Matematik yanlışından fazla) uyarı yazılır, kaydetmek engellenmez.
+- Tür değişince o türde olmayan derslerin yazılmış sayıları kaydedilmez; hangileri olduğu formda yazar.
+- Aynı deneme (aynı tür, tarih ve ad) ikinci kez eklenmez. Adda büyük/küçük harf ve fazla boşluk fark etmez. İki cihaz internetsizken aynı denemeyi eklemişse ikisi de kalır, listede "aynısı var" yazar; hiçbiri kendiliğinden silinmez.
+
+**İçe aktar:** aşağıdaki biçimde metin yapıştırılır. Uygulama önce listeyi gösterir, onaylanınca kaydeder. Sayılar sırayla doğru, yanlış, boş. `sure`, `not`, `alt` ve `Sosyal` olmayabilir.
+```
+{"denemeler":[{"tarih":"2026-01-10","ad":"Örnek","sinav":"TYT","sure":165,"dersler":{"Türkçe":[30,6,4],"Matematik":[20,4,16],"Fen":[10,4,6]},"alt":{"Geometri":[4,1,5]}}]}
+```
+- Toplamı soru sayısını tutmayan ya da başka hatası olan deneme nedeniyle birlikte kırmızı görünür ve kaydedilmez; ötekiler kaydedilebilir. Branşta soru sayısı serbesttir, toplam denetlenmez.
+- Tanınmayan bir bilgi (örneğin `sure` yerine `süre`) sessizce atılmaz, listede uyarı yazar.
+- Zaten var olan deneme "zaten var" diye görünür ve atlanır. Yapıştırılan metnin içindeki tekrar da atlanır.
+- İçe aktarma internet ister: internetsiz cihaz hangi denemelerin zaten var olduğunu bilemez. Tek tek ekleme internetsiz de çalışır.
+
+### 2. PARÇA: HAFTALIK PROGRAMIM
+Haftalık program kodun içine yazılmaz, hesapta duran bir yazıdır. Kullanıcı her hafta programı koda dokunmadan, uygulamanın içinden değiştirir.
+
+Sayfanın üstünde "Günlük Hedeflerim", altında "Haftalık Program" vardır.
+
+**Günlük Hedeflerim**
+- Bugünün görevleri öncelik sırasıyla, kutusu işaretlenebilir. "Yetişirse" olanlar altta ayrı, okulda yapılacaklar "Okulda" başlığındadır.
+- Görevin yanında başlat düğmesi: var olan kronometre o görev için çalışır, durunca dakikayı göreve kendisi yazar ve çözülen soru sayısını sorar. İkinci kez çalışılırsa üstüne eklenir.
+- Dakika ve soru elle düzeltilebilir. Programda olmayan iş "Ekstra" olarak eklenebilir. Yapılmayan iş tek dokunuşla yarına taşınabilir.
+
+**Haftalık Program**
+- Başlangıç ve bitiş günü yazıdan gelir. Hafta Cumartesi öğlen başlar, sonraki Cumartesi öğlen biter. Aynı Cumartesi iki haftada birden olabilir.
+- Görev bilgileri: ad, ders, gün, sıra, tür (Hedef, Yetişirse, Ekstra), yer (Ev, Okul), tahmini dakika, gerçek dakika, hedef soru, çözülen soru, yapıldı, not.
+- Konu hedefleri işaretlenebilir listedir. "Kurallar" ve "Kaynaklar" yazıları da görünür.
+- Eski haftalar silinmez, açılıp bakılabilir.
+
+**"Programı düzenle" düğmesi:** o haftanın programı tek bir yazı kutusunda düz yazı olarak açılır. Değiştirip "Kaydet" deyince günler, görevler ve grafikler kendiliğinden yenilenir.
+- Yazının tamamı silinip yeni hafta yapıştırılabilir. Tarihler farklıysa yeni hafta açılır, eski hafta grafikleriyle arşivde kalır.
+- Yalnızca bir günün paragrafı ya da tek satır değiştirilebilir. Aynı gündeki aynı adlı görevin işareti, dakikası ve sorusu silinmez.
+- Kutuda HAFTA satırı yoksa yalnızca yazılan günler değişir, öbür günler kalır.
+- Kaydetmeden önce özet gösterilir: kaç gün, kaç görev, toplam saat, toplam soru.
+- Yazıda hata varsa hiçbir şey değişmez, hatalı satır gösterilir.
+- "Bu haftayı sil" düğmesi vardır, silmeden önce sorar.
+
+**Yazının biçimi** hep aynıdır. Satırdaki sıra: sıra | ders | görev | tahmini dakika | hedef soru | tür | yer | not. Soru yoksa "-" yazılır, not olmayabilir. Sırası 0 olan iş okulda yapılır. Uydurma örnek:
+```
+HAFTA: 02.01.2027 - 09.01.2027
+
+GÜN: 02.01.2027 Cumartesi | en az 2 saat
+1 | TYT Matematik | Örnek test | 45 dk | 25 soru | Hedef | Ev
+2 | Kimya | Örnek konu tekrarı | 60 dk | - | Hedef | Ev | akşam
+3 | TYT Matematik | Ek test | 25 dk | - | Yetişirse | Ev
+
+GÜN: 04.01.2027 Pazartesi | en az 3 saat
+0 | Geometri | Örnek sayfalar | 60 dk | - | Hedef | Okul
+
+KONU HEDEFLERİ
+- Örnek konu bitecek
+
+KURALLAR
+- Örnek kural
+
+KAYNAKLAR
+- Örnek kitap
+```
+
+**İki düğme daha**
+- "Tarifi kopyala": bu biçimi örneğiyle anlatan metni kopyalar. Kullanıcı programı başka bir Claude sohbetinde hazırlatır, bunu oraya yapıştırır.
+- "Haftayı Claude'a gönder": haftanın sonucunu düz yazı olarak kopyalar.
+
+**Bu parçaya başlarken kullanıcıya sorulacaklar**
+- İki haftada birden olan Cumartesi'de "Günlük Hedeflerim" hangi haftanın görevlerini gösterir?
+- Düzenlemede yazıdan çıkarılan görevin işareti, dakikası ve sorusu ne olur?
+
+### 3. PARÇA: PROGRAMIN GRAFİKLERİ
+Kullanıcının Notion'da kullandığı grafik ve tabloların aynısı "Haftalık Programım" sayfasında olur:
+- **Hafta grafiği:** her gün yan yana iki sütun, mavi "Görev %", yeşil "Saat %". En sonda bütün haftanın sütunları. Hedef çizgisi %85'te durur, değiştirilebilir.
+- **Skor tablosu:** gün, hedef saat, çalışılan saat, Görev %, Saat %, çözülen / hedef soru (örnek: 45 / 60), durum.
+- **Yol haritası:** uzun işler için adım listesi (adım, grup, bitiş tarihi, bitti, not) ve yüzde kaçının bittiği.
+- **Haftaları karşılaştıran grafik:** toplam saat ve Görev %.
+
+Hesaplar:
+- Günün planı = "Hedef" görevlerin tahmini dakika toplamı.
+- Görev % = yapılan işlerin tahmini dakikası / günün planı. Saat % = çalışılan gerçek dakika / günün planı.
+- "Yetişirse" ve "Ekstra" plana girmez ama yapılınca yüzdeyi 100'ün üstüne çıkarabilir. Ekstra işin tahmini süresi yoksa gerçek dakikası sayılır.
+- Gün bitince "en az" saatinin altında kalındıysa o gün kırmızı olur.
+
+**Bu parçaya başlarken kullanıcıya sorulacaklar**
+- Göreve bağlanmadan tutulan kronometre kayıtları "çalışılan saat"e girer mi?
+- Planı olmayan günde yüzde nasıl görünür?
+
+### Her parçada kurallar
+- Depo herkese açıktır. Kullanıcının gerçek netleri ve programı koda, testlere ya da bu dosyaya yazılmaz; testlerde uydurma veri kullanılır. Veriler yalnızca kullanıcının hesabında durur.
+- Telefonda rahat kullanılır, internet yokken de açılır, mevcut koyu tasarıma uyar.
+- Kodlamadan önce plan `karsi-gorus` ajanına sorgulatılır. Bitince testler çalıştırılır, `denetci` ajanına incelettirilir, haklı bulgular düzeltilir.
+- Site `docs/` klasörüne derlenir, pull request açılır, bağlantısı verilir. Firebase kuralı değişecekse metni verilir. Telefonda neyin deneneceği en fazla beş maddede yazılır.
+
+## 4. Olmayanlar
+Pomodoro, duraklatma, kronometre için elle kayıt ekleme, bildirim, arkadaş sıralaması, alan değiştirme, ziyaretçi istatistiği (Google Analytics).
+
+## 5. Teknik
 - TypeScript, React, Vite. Firebase Authentication (e-posta/parola) ve Firestore; kalıcı çevrimdışı önbellek açık, çoklu sekme destekli.
 - Site `docs/` klasörüne derlenir; GitHub Pages `main` dalının `/docs` klasöründen yayınlar. Adres yolu `/yks-takip/`. Dosya yolları görelidir; depo adının büyük/küçük harfi siteyi bozmaz.
 - Service worker bütün site dosyalarını önbelleğe alır. Yeni sürüm arka planda iner, uygulama bir sonraki açılışta yenilenir; açık ekran zorla yenilenmez.
@@ -73,8 +208,12 @@ Pomodoro, duraklatma, elle kayıt ekleme, konu ve soru sayısı, grafik, hedef, 
 ```
 kullanicilar/{uid}                { alan, davetKodu, olusturma }     bir kez oluşturulur
 kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, onceki }
+kullanicilar/{uid}/denemeler/{id} { tur, tarih, ad, sure, not, sonuclar, durum, surum, onceki }
 ```
 - `durum`: `acik` (kronometre çalışıyor, `bitis` boş), `onay` (süre onayı bekliyor), `tamam`, `siliniyor` (silmeden hemen önceki işaret).
+- `denemeler`: `tur` `tyt`, `ayt`, `tyt-brans`, `ayt-brans`; `tarih` `YYYY-AA-GG`; `sonuclar` ders kimliğinden `{ d, y, b }` sayılarına. Net ve yüzde saklanmaz, hep bu sayılardan hesaplanır. Girilmeyen ders `sonuclar` içinde yer almaz. `durum` `tamam` ya da `siliniyor`.
+- Damga (`surum`/`onceki`), iki adımlı silme ve cihazdaki günlük kuralları denemeler için de aynen geçerlidir. Kabul edilmeyen deneme değişikliği sayılarıyla saklanır; kullanıcı formu bu sayılarla yeniden açabilir.
+- Denemeler okunamıyorsa (yeni kural metni yayınlanmamışsa) ekleme ve içe aktarma kapalıdır, nedeni yazılır; Kronometre sekmesi etkilenmez. O sırada internetsiz eklenmiş deneme varsa bağlanınca kabul edilmeyen değişiklik olarak gösterilir; bir kaydın denetlenememesi ötekilerin denetimini durdurmaz.
 - Başlat yeni bir `acik` belge yazar; Durdur **aynı belgeyi** günceller. Kayıt bir belgeden öbürüne taşınmaz; arada kaybolamaz.
 - `surum`: her yazmada yeni, benzersiz bir damga. `onceki`: değişikliğin dayandığı damga. Kural, `onceki` sunucudaki `surum` ile aynı değilse yazmayı reddeder; bayat ekran, art arda birkaç değişiklik yapsa bile doğru kaydı ezemez.
 - Silme iki sıralı yazmadır: önce `siliniyor` işareti (aynı damga kuralıyla), sonra belgenin silinmesi. Kural, işaretsiz kaydı sildirmez.
@@ -88,7 +227,7 @@ kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, once
 ### Bilinen sınır
 Firebase'de e-postayla hesap açma herkese açıktır; davet kodu hesabı değil, **veri yazmayı** engeller. Kodsuz açılan hesap boş kalır, hiçbir şey okuyamaz ve yazamaz.
 
-## 5. Testler
+## 6. Testler
 - Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri.
 - Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt, bayat değişiklik ve bayat silme reddedilir, saati ters `onay` kaydı kabul edilir.
 - Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme.

@@ -4,7 +4,14 @@ import { auth } from './firebase';
 import { hepsiGonderildi } from './oturumlar';
 import { Pencere } from './Pencere';
 
-export function Cikis({ eposta, kapat }: { eposta: string; kapat: () => void }) {
+interface Ozellik {
+  eposta: string;
+  /** Denemelerim'de kaydedilmemiş form var. */
+  yarimForm: boolean;
+  kapat: () => void;
+}
+
+export function Cikis({ eposta, yarimForm, kapat }: Ozellik) {
   const [durum, setDurum] = useState<'sor' | 'bekle' | 'uyar'>('sor');
 
   // Beklerken "Vazgeç" denirse çıkış yapılmaz.
@@ -39,6 +46,7 @@ export function Cikis({ eposta, kapat }: { eposta: string; kapat: () => void }) 
       ) : (
         <p className="soluk">Yeniden girmek için internet gerekir.</p>
       )}
+      {yarimForm && <p className="hata">Denemelerim'de kaydetmediğin bir form var. Çıkarsan yazdıkların kaybolur.</p>}
       <div className="yanyana">
         <button className="tehlike" disabled={durum === 'bekle'} onClick={() => void cik()}>
           {durum === 'uyar' ? 'Yine de çık' : 'Çık'}

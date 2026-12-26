@@ -5,6 +5,7 @@ import {
   baslat,
   cevrimdisiHazir,
   cihaz,
+  cik,
   davetKodunuKur,
   durdur,
   esitlendi,
@@ -20,7 +21,7 @@ import {
 const DK = 60_000;
 const SA = 60 * DK;
 
-test.beforeAll(davetKodunuKur);
+test.beforeAll(() => davetKodunuKur());
 
 test('kayıt: yanlış davet kodu içeri almaz, doğru kod alır', async ({ page }) => {
   await hesapAc(page, yeniEposta());
@@ -280,8 +281,7 @@ test('gönderilmemiş kayıtla çıkışta uyarır; kayıt yeniden girince gönd
   await page.context().setOffline(true);
   await baslat(page, 'TYT', 'Coğrafya');
   await durdur(page);
-  await page.getByRole('button', { name: 'Çık' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
+  await cik(page);
   await expect(page.getByRole('alert')).toContainText('Gönderilmemiş kayıtların var');
   await page.getByRole('button', { name: 'Yine de çık' }).click();
   await expect(page.getByRole('button', { name: 'Giriş yap' })).toBeVisible();
@@ -390,8 +390,7 @@ test('çıkışta beklerken vazgeçilirse hesapta kalınır', async ({ page }) =
   await esitlendi(page);
   await page.context().setOffline(true);
   await baslat(page, 'TYT', 'Felsefe');
-  await page.getByRole('button', { name: 'Çık' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
+  await cik(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await page.context().setOffline(false);
   await esitlendi(page);

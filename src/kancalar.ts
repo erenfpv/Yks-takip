@@ -1,6 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { dinle, oku, type Girdi } from './gunluk';
-import { aciklariDinle, kalanlariDenetle, sonlariDinle, type Dinleme } from './oturumlar';
+import type { Deneme } from './deneme';
+import { denemeleriDinle } from './denemeler';
+import { aciklariDinle, sonlariDinle, type Dinleme } from './oturumlar';
+import { kalanlariDenetle } from './yazma';
 
 /** Şu an. Süre hep bundan hesaplanır; sayaç biriktirilmez, uygulama uyusa da doğru kalır. */
 export function useSimdi(aralikMs: number): number {
@@ -66,4 +69,40 @@ export function useKayitlar(uid: string, adet: number) {
   }, [uid]);
 
   return { aciklar, sonlar, hata };
+}
+
+export interface DenemeDurumu {
+  /** Eskiden yeniye. null: henüz okunmadı. */
+  liste: Deneme[] | null;
+  /** Cihazdaki kopya; öbür cihazlarda eklenenler henüz gelmemiş olabilir. */
+  onbellekten: boolean;
+  hata: boolean;
+  yenidenDene: () => void;
+}
+
+/** Uygulama açılır açılmaz dinlenir ki Denemelerim internetsiz de dolu gelsin. */
+export function useDenemeler(uid: string): DenemeDurumu {
+  const [liste, setListe] = useState<Deneme[] | null>(null);
+  const [onbellekten, setOnbellekten] = useState(true);
+  const [hata, setHata] = useState(false);
+  const [deneme, setDeneme] = useState(0);
+
+  useEffect(
+    () =>
+      denemeleriDinle(
+        uid,
+        (l, o) => {
+          setListe(l);
+          setOnbellekten(o);
+          setHata(false);
+        },
+        (e) => {
+          console.error(e);
+          setHata(true);
+        },
+      ),
+    [uid, deneme],
+  );
+
+  return { liste, onbellekten, hata, yenidenDene: () => setDeneme((n) => n + 1) };
 }

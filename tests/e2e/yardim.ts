@@ -8,10 +8,15 @@ const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/docum
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
 /** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
-export async function davetKodunuKur() {
+export async function davetKodunuKur({ denemesiz = false } = {}) {
   const depodaki = readFileSync('firestore.rules', 'utf8');
-  const content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
+  let content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
   if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
+  if (denemesiz) {
+    // Denemelerden önceki kural metni: bu yola hiç izin yok.
+    if (!content.includes('match /denemeler/')) throw new Error('Kural metninde denemeler yok');
+    content = content.replace('match /denemeler/', 'match /yok/');
+  }
   const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
     method: 'PUT',
     headers: SAHIP,
@@ -61,6 +66,16 @@ export async function baslat(p: Page, bolum: 'TYT' | 'AYT', ders: string) {
   await p.getByRole('button', { name: ders, exact: true }).click();
   await p.getByRole('button', { name: `${bolum} ${ders} · Başlat` }).click();
   await expect(p.getByRole('timer')).toBeVisible();
+}
+
+export const sekme = (p: Page, ad: 'Denemelerim' | 'Kronometre' | 'Haftalık Programım') =>
+  p.getByRole('navigation', { name: 'Sayfalar' }).getByRole('button', { name: ad }).click();
+
+/** Köşedeki simgeden çıkış penceresine kadar gider ve "Çık"a basar. */
+export async function cik(p: Page) {
+  await p.getByRole('button', { name: 'Ayarlar' }).click();
+  await p.getByRole('button', { name: 'Hesaptan çık' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
 }
 
 export const durdur = (p: Page) => p.getByRole('button', { name: 'Durdur' }).click();
