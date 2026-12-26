@@ -29,6 +29,10 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const onaylar = aciklar?.oturumlar.filter((o) => o.durum === 'onay') ?? [];
   const esitlendi =
     bekleyen.length === 0 && !!aciklar && !aciklar.onbellekten && !!sonlar && !sonlar.onbellekten;
+  // Cihazdaki kopya sunucudakinden kısa olabilir: "daha eski" istendiyse ya da internetsiz silindiyse.
+  const silinen = bekleyen.filter((g) => g.tur === 'sil').length;
+  const eksikOlabilir =
+    !!sonlar?.onbellekten && (adet > SAYFA || sonlar.oturumlar.length + silinen > adet);
   const durum = !cevrimici ? 'yok' : esitlendi ? 'tamam' : 'suruyor';
 
   return (
@@ -66,8 +70,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
                 {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
               </p>
               <p className="soluk">
-                Kayıt başka bir cihazda değiştirilmiş ya da silinmiş olabilir. Geçerli olan, bu ekranda
-                gördüğün hali. Yanlışsa düzeltebilirsin.
+                Kayıt başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Geçerli olan, bu
+                ekranda gördüğün hali. Yanlışsa düzeltebilirsin.
               </p>
               <button onClick={() => reddiKapat(uid, o.surum)}>Tamam</button>
             </div>
@@ -90,7 +94,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             alan={alan}
             simdi={simdi}
             oturumlar={sonlar?.oturumlar ?? null}
-            eksikOlabilir={adet > SAYFA && !!sonlar?.onbellekten}
+            eksikOlabilir={eksikOlabilir}
             adet={adet}
             dahaFazla={() => setAdet((a) => a + SAYFA)}
           />

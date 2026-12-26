@@ -62,8 +62,15 @@ async function gonder(uid: string, girdi: Girdi, islem: Promise<unknown>): Promi
     return true;
   } catch (hata) {
     console.error(hata);
-    // Ret kesin olmayabilir: yazma kabul edilmiş, yanıtı yolda kaybolmuş olabilir. Sunucuya bakılır.
-    kalanlariDenetle(uid).catch((e) => console.warn(e));
+    const kod = (hata as { code?: unknown } | null)?.code;
+    if (kod === 'permission-denied' || kod === 'not-found') {
+      // Sunucunun reddi kesin olmayabilir: yazma önceden kabul edilmiş, yanıtı yolda kaybolmuş
+      // olabilir. Sunucudaki kayda bakılır.
+      kalanlariDenetle(uid).catch((e) => console.warn(e));
+    } else {
+      // Yazma cihaza bile kaydedilemedi (depo dolu ya da hatalı): hemen bildirilir.
+      reddet(uid, girdi);
+    }
     return false;
   }
 }

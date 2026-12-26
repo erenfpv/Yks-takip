@@ -398,3 +398,51 @@ test('çıkışta beklerken vazgeçilirse hesapta kalınır', async ({ page }) =
   await page.waitForTimeout(3500);
   await expect(page.getByRole('timer')).toBeVisible();
 });
+
+test('internetsiz silince de liste bitmiş gibi görünmez', async ({ page }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  const once = Date.now() - 24 * SA;
+  await kayitlariEkle(
+    eposta,
+    Array.from({ length: 60 }, (_, i) => ({ ders: 'tyt-fizik', basla: once - i * 12 * SA, dk: 30 })),
+  );
+  await expect(satirlar(page)).toHaveCount(50);
+  await esitlendi(page);
+  // Yeni açılışta cihazda yalnızca son 51 kayıt vardır.
+  await page.context().setOffline(true);
+  for (let i = 0; i < 2; i++) {
+    await satirlar(page).first().getByRole('button').click();
+    await page.getByRole('button', { name: 'Kaydı sil' }).click();
+    await page.getByRole('button', { name: 'Evet, sil' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await expect(
+    page
+      .getByText('Daha eski kayıtlar internet gelince görünür.')
+      .or(page.getByRole('button', { name: 'Daha eskileri göster' })),
+  ).toBeVisible();
+  await page.context().setOffline(false);
+  await esitlendi(page);
+  await expect(satirlar(page)).toHaveCount(50);
+  await expect(page.getByRole('button', { name: 'Daha eskileri göster' })).toBeVisible();
+});
+
+test('cihaza yazılamayan değişiklik internetsizken de hemen bildirilir', async ({ page }) => {
+  await uyeOl(page, yeniEposta());
+  await baslat(page, 'TYT', 'Kimya');
+  await esitlendi(page);
+  await page.context().setOffline(true);
+  await page.evaluate(() => {
+    const asil = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...a: Parameters<typeof asil>) {
+      if (a[1] === 'readwrite') throw new DOMException('dolu', 'QuotaExceededError');
+      return asil.apply(this, a);
+    };
+  });
+  await durdur(page);
+  await expect(page.getByRole('heading', { name: 'Bu değişiklik kaydedilemedi' })).toBeVisible();
+  // Kronometre sürüyor ve yeniden durdurulabilir.
+  await expect(page.getByRole('timer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Durdur' })).toBeEnabled();
+});
