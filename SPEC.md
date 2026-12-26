@@ -185,10 +185,12 @@ Hesaplar:
 - Görev % = yapılan işlerin tahmini dakikası / günün planı. Saat % = çalışılan gerçek dakika / günün planı.
 - "Yetişirse" ve "Ekstra" plana girmez ama yapılınca yüzdeyi 100'ün üstüne çıkarabilir. Ekstra işin tahmini süresi yoksa gerçek dakikası sayılır.
 - Gün bitince "en az" saatinin altında kalındıysa o gün kırmızı olur.
-
-**Bu parçaya başlarken kullanıcıya sorulacaklar**
-- Göreve bağlanmadan tutulan kronometre kayıtları "çalışılan saat"e girer mi?
-- Planı olmayan günde yüzde nasıl görünür?
+- Çalışılan saat = görevlerin gerçek dakikası + göreve bağlanmadan tutulan kronometre kayıtları. Bağlı olmayan kayıt Saat %'ye girer, Görev %'ye girmez.
+- Görevden başlatılan çalışma, görevin gerçek dakikası olarak görevin gününe ve haftasına girer; kronometre kaydı ayrıca sayılmaz. Bunun için kayıt hangi görevden başlatıldığını saklar.
+- Bağlı olmayan kayıt başladığı güne girer. İki haftada birden olan Cumartesi'de 12.00'den önce başlayan biten haftaya, sonra başlayan yeni haftaya girer.
+- Onay bekleyen kayıt, onaylanana kadar hiçbir hesaba girmez.
+- Planı olmayan (hiç "Hedef" görevi olmayan) günde yüzde yerine "—" yazar, grafikte sütunu boş kalır. O günün çalışılan saati yine görünür.
+- Haftanın yüzdesi = haftanın toplamı / haftanın plan toplamı. Planı olmayan günde çalışılan saat ve yapılan iş de haftanın toplamına girer. Haftada hiç "Hedef" yoksa haftada da "—" yazar.
 
 ### Her parçada kurallar
 - Depo herkese açıktır. Kullanıcının gerçek netleri ve programı koda, testlere ya da bu dosyaya yazılmaz; testlerde uydurma veri kullanılır. Veriler yalnızca kullanıcının hesabında durur.
