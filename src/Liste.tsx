@@ -13,9 +13,10 @@ interface Ozellik {
   /** Cihazdaki kopyadan geldi; daha eskileri sunucuda olabilir. */
   eksikOlabilir: boolean;
   dahaFazla: () => void;
+  degisti: (eski: Oturum, yeni: Oturum | null) => void;
 }
 
-export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla }: Ozellik) {
+export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla, degisti }: Ozellik) {
   const [secili, setSecili] = useState<Oturum | null>(null);
   const dahaVar = (oturumlar?.length ?? 0) > adet;
   const gunler = useMemo(() => gunlereAyir((oturumlar ?? []).slice(0, adet)), [oturumlar, adet]);
@@ -51,7 +52,16 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFa
       ))}
       {dahaVar && <button onClick={dahaFazla}>Daha eskileri göster</button>}
       {!dahaVar && eksikOlabilir && <p className="soluk">Daha eski kayıtlar internet gelince görünür.</p>}
-      {secili && <Duzenle key={secili.surum} uid={uid} alan={alan} oturum={secili} kapat={() => setSecili(null)} />}
+      {secili && (
+        <Duzenle
+          key={secili.surum}
+          uid={uid}
+          alan={alan}
+          oturum={secili}
+          degisti={degisti}
+          kapat={() => setSecili(null)}
+        />
+      )}
     </div>
   );
 }

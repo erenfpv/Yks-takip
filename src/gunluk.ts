@@ -1,4 +1,5 @@
 import type { Deneme } from './deneme';
+import type { Ilerleme } from './program';
 import type { Oturum } from './sure';
 
 /**
@@ -8,11 +9,32 @@ import type { Oturum } from './sure';
  */
 export type OturumGirdisi = { tur: 'yaz' | 'sil'; oturum: Oturum };
 export type DenemeGirdisi = { tur: 'yaz' | 'sil'; deneme: Deneme };
-export type Girdi = OturumGirdisi | DenemeGirdisi;
+/** `dk`, `soru`: kullanıcının ekranda gördüğü toplam; kaydedilemezse bu sayılar gösterilir. */
+export type IlerlemeGirdisi = { tur: 'yaz' | 'sil'; ilerleme: Ilerleme; dk: number; soru: number };
+export type ProgramGirdisi = {
+  tur: 'yaz' | 'sil';
+  program: { id: string; baslangic: string; bitis: string; surum: string; onceki: string };
+  /** Kutuda yazılan. Kaydedilemezse aynı yazıyla kutu yeniden açılır. */
+  metin: string | null;
+  /** Kutu ilk açıldığındaki yazı: neyin değiştirildiği buna bakılarak anlaşılır. */
+  temel: string | null;
+  /**
+   * Yazı dışındaki değişiklik, örneğin taşınan görevin adı. İkisi de boşsa kullanıcıya gösterilmez:
+   * aynı anda gönderilen öbür haftanın girdisi zaten bildirir.
+   */
+  aciklama: string | null;
+};
+export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi;
 
 export const oturumMu = (g: Girdi): g is OturumGirdisi => 'oturum' in g;
 export const denemeMi = (g: Girdi): g is DenemeGirdisi => 'deneme' in g;
-export const kayitOf = (g: Girdi): Oturum | Deneme => (denemeMi(g) ? g.deneme : g.oturum);
+export const ilerlemeMi = (g: Girdi): g is IlerlemeGirdisi => 'ilerleme' in g;
+export const programMi = (g: Girdi): g is ProgramGirdisi => 'program' in g;
+export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
+  if (denemeMi(g)) return g.deneme;
+  if (ilerlemeMi(g)) return g.ilerleme;
+  return programMi(g) ? g.program : g.oturum;
+}
 
 type Kutu = 'bekleyen' | 'reddedilen';
 
@@ -73,15 +95,50 @@ export function bekleyendenCikar(uid: string, surum: string): void {
   yaz('bekleyen', uid, (l) => l.filter((g) => kayitOf(g).surum !== surum));
 }
 
+/** Bu değişikliğin damgası ve sırayla dayandığı, günlükteki önceki değişikliklerin damgaları. */
+function zincir(liste: Girdi[], surum: string): Set<string> {
+  const damgalar = new Set<string>();
+  for (let s: string | undefined = surum; s && !damgalar.has(s); ) {
+    damgalar.add(s);
+    const aranan: string = s;
+    const g = liste.find((x) => kayitOf(x).surum === aranan);
+    s = g && kayitOf(g).onceki;
+  }
+  return damgalar;
+}
+
+/** Sunucu kabul etti. Onun dayandığı önceki değişiklikler de kabul edilmiş demektir. */
+export function kabulYaz(uid: string, surum: string): void {
+  yaz('bekleyen', uid, (l) => {
+    const kabul = zincir(l, surum);
+    return l.filter((g) => !kabul.has(kayitOf(g).surum));
+  });
+}
+
 /**
- * Aynı kayıt için yalnızca son ret gösterilir. Kaydedilemeyen denemeler bunun dışındadır:
- * her birinin sayıları, kullanıcı kapatana kadar durur.
+ * Bir haftanın bekleyen değişikliklerinden hangileri kabul edilmemiş? Her girdi yalnız kendi yazısını
+ * taşır; bu yüzden sonuncusuyla yetinilmez, hepsi ayrı ayrı bulunur.
+ */
+export function kabulEdilmeyenler(liste: ProgramGirdisi[], kabulMu: (g: ProgramGirdisi) => boolean): ProgramGirdisi[] {
+  const kabul = new Set(liste.filter(kabulMu).flatMap((g) => [...zincir(liste, g.program.surum)]));
+  return liste.filter((g) => !kabul.has(g.program.surum));
+}
+
+/** Kullanıcı bu belgeleri bilerek kaldırdı; önceki değişikliklerinin sonucu artık aranmaz. */
+export function ilerlemeleriUnut(uid: string, idler: string[]): void {
+  if (idler.length > 0) yaz('bekleyen', uid, (l) => l.filter((g) => !ilerlemeMi(g) || !idler.includes(g.ilerleme.id)));
+}
+
+/**
+ * Aynı kayıt için yalnızca son ret gösterilir. Kaydedilemeyen deneme, görev ve program bunun
+ * dışındadır: her birinin sayıları ve yazısı, kullanıcı kapatana kadar durur.
  */
 export function reddet(uid: string, girdi: Girdi): void {
   const { id, surum } = kayitOf(girdi);
   const kalir = (g: Girdi) =>
-    kayitOf(g).surum !== surum && (kayitOf(g).id !== id || (denemeMi(g) && g.tur === 'yaz'));
-  yaz('reddedilen', uid, (l) => [...l.filter(kalir), girdi]);
+    kayitOf(g).surum !== surum && (kayitOf(g).id !== id || (!oturumMu(g) && g.tur === 'yaz'));
+  const sessiz = programMi(girdi) && girdi.tur === 'yaz' && girdi.metin === null && girdi.aciklama === null;
+  if (!sessiz) yaz('reddedilen', uid, (l) => [...l.filter(kalir), girdi]);
   bekleyendenCikar(uid, surum);
 }
 
@@ -108,8 +165,9 @@ export function dinle(geriCagir: () => void): () => void {
 export function kabulEdildi(girdi: Girdi, sunucu: { surum: string; onceki: string } | null): boolean {
   if (girdi.tur === 'sil') return sunucu === null;
   if (!sunucu) return false;
-  // Kimlikler benzersizdir: kayıt sunucudaysa onu başlatan yazma kabul edilmiştir.
   const { surum, onceki } = kayitOf(girdi);
-  if (onceki === '') return true;
+  // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Hafta ve görev işareti
+  // iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
+  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi))) return true;
   return sunucu.surum === surum || sunucu.onceki === surum;
 }

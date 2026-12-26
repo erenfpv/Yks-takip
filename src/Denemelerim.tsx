@@ -45,12 +45,13 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
   const { hata, onbellekten, yenidenDene } = denemeler;
   const liste = denemeler.liste ?? BOS;
   const hazir = denemeler.liste !== null;
-  const { gorunum: g, ac, geri, kapat } = gezinme;
+  const { ac, geri, kapat } = gezinme;
+  const g = gezinme.gorunum('denemeler');
   const [bilgi, setBilgi] = useState<string | null>(null);
 
   const formuAc = (eski: Deneme | null, ret: DenemeGirdisi | null = null) => {
     setBilgi(null);
-    ac({ tur: 'form', eski, ilk: ret?.deneme ?? null, ret: ret?.deneme.surum ?? null });
+    ac({ sekme: 'denemeler', tur: 'form', eski, ilk: ret?.deneme ?? null, ret: ret?.deneme.surum ?? null });
   };
 
   return (
@@ -105,7 +106,7 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
             disabled={hata || !hazir}
             onClick={() => {
               setBilgi(null);
-              ac({ tur: 'aktar' });
+              ac({ sekme: 'denemeler', tur: 'aktar' });
             }}
           >
             İçe aktar
@@ -128,7 +129,7 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
           <>
             <GenelNet liste={liste} alan={alan} />
             <DersGrafikleri liste={liste} alan={alan} />
-            <DenemeListesi liste={liste} alan={alan} sec={(id) => ac({ tur: 'deneme', id })} />
+            <DenemeListesi liste={liste} alan={alan} sec={(id) => ac({ sekme: 'denemeler', tur: 'deneme', id })} />
           </>
         )}
       </div>

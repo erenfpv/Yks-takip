@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Cikis } from './Cikis';
 import { ALANLAR, type Alan } from './dersler';
+import type { Sekme } from './gezinme';
 import { Pencere } from './Pencere';
 
 interface Ozellik {
   eposta: string;
   alan: Alan;
-  yarimForm: boolean;
+  yarimlar: Sekme[];
   kapat: () => void;
 }
 
-export function Ayarlar({ eposta, alan, yarimForm, kapat }: Ozellik) {
+export function Ayarlar({ eposta, alan, yarimlar, kapat }: Ozellik) {
   const [cikis, setCikis] = useState(false);
-  if (cikis) return <Cikis eposta={eposta} yarimForm={yarimForm} kapat={kapat} />;
+  if (cikis) return <Cikis eposta={eposta} yarimlar={yarimlar} kapat={kapat} />;
   return (
     <Pencere baslik="Ayarlar" kapat={kapat}>
       <p>
