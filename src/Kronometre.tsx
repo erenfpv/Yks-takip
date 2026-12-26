@@ -44,7 +44,7 @@ export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
         onClick={() => {
           if (!dersId) return;
           setBasladi(true);
-          baslat(uid, dersId);
+          void baslat(uid, dersId).then((oldu) => oldu || setBasladi(false));
         }}
       >
         {dersId ? `${dersAdi(dersId)} · Başlat` : 'Önce ders seç'}
@@ -73,7 +73,7 @@ export function Calisan({ uid, oturum }: { uid: string; oturum: Oturum }) {
         disabled={durduruldu}
         onClick={() => {
           setDurduruldu(true);
-          durdur(uid, oturum);
+          void durdur(uid, oturum).then((oldu) => oldu || setDurduruldu(false));
         }}
       >
         Durdur
@@ -119,7 +119,7 @@ export function OnayKarti({
             disabled={onaylandi}
             onClick={() => {
               setOnaylandi(true);
-              onayla(uid, o);
+              void onayla(uid, o).then((oldu) => oldu || setOnaylandi(false));
             }}
           >
             Evet, doğru

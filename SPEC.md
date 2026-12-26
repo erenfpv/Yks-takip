@@ -40,7 +40,7 @@ YKS'ye hazırlanan öğrenci dersini seçer, kronometreyi başlatır, durdurur. 
 - En yeni üstte, gün gün gruplu. Her satırda ders, başlangıç–bitiş saati ve süre yazar. Gün başlığında o günün toplamı yazar.
 - Gece yarısını geçen kayıt, başladığı güne yazılır.
 - Ders ve süre sonradan düzeltilebilir. Süre 1 dakika – 24 saat arasında olur. Süre değişince başlangıç sabit kalır, bitiş değişir; bitiş gelecekte kalacaksa bitiş sabit kalır, başlangıç geri alınır.
-- Kayıt silinebilir; silmeden önce sorulur.
+- Kayıt silinebilir; silmeden önce sorulur. Eski kalmış ekrandan yapılan silme de doğru kaydı silemez.
 - Önce son 50 kayıt gelir, "Daha eskileri göster" ile devam edilir.
 
 ### Kalan gün
@@ -49,6 +49,7 @@ YKS'ye hazırlanan öğrenci dersini seçer, kronometreyi başlatır, durdurur. 
 
 ### Eşitleme ve internetsiz kullanım
 - Uygulama bir kez internetle açılıp giriş yapıldıktan sonra internetsiz açılır; başlatma, durdurma, düzeltme, silme çalışır. Kayıtlar cihazda bekler, internet gelince gönderilir.
+- Cihaz ağa bağlı ama internet çalışmıyorsa da uygulama birkaç saniye içinde açılır.
 - Hesap açma, giriş ve davet kodu internet ister.
 - Ekranda durum yazar: "Eşitlendi", "Eşitleniyor" ya da "İnternet yok, kayıtlar bu cihazda".
 - Bir cihaz eski kalmış bir ekrandan aynı kaydı değiştirirse, sunucuya önce ulaşan geçerli olur; sonraki, doğru kaydın üzerine yazamaz.
@@ -73,11 +74,13 @@ ayarlar/davet                     { kod: metin, en az 8 karakter }   istemci oku
 kullanicilar/{uid}                { alan, davetKodu, olusturma }     bir kez oluşturulur
 kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, onceki }
 ```
-- `durum`: `acik` (kronometre çalışıyor, `bitis` boş), `onay` (süre onayı bekliyor), `tamam`.
+- `durum`: `acik` (kronometre çalışıyor, `bitis` boş), `onay` (süre onayı bekliyor), `tamam`, `siliniyor` (silmeden hemen önceki işaret).
 - Başlat yeni bir `acik` belge yazar; Durdur **aynı belgeyi** günceller. Kayıt bir belgeden öbürüne taşınmaz; arada kaybolamaz.
 - `surum`: her yazmada yeni, benzersiz bir damga. `onceki`: değişikliğin dayandığı damga. Kural, `onceki` sunucudaki `surum` ile aynı değilse yazmayı reddeder; bayat ekran, art arda birkaç değişiklik yapsa bile doğru kaydı ezemez.
+- Silme iki sıralı yazmadır: önce `siliniyor` işareti (aynı damga kuralıyla), sonra belgenin silinmesi. Kural, işaretsiz kaydı sildirmez.
+- Bağlantı koptuğu için yinelenen aynı yazma reddedilmez.
 - Kural `bitis >= baslangic` koşulunu yalnızca `tamam` için arar; saati yanlış cihazın `onay` kaydı reddedilmez.
-- Gönderilmeyi bekleyen her değişiklik cihazda ayrıca bir günlüğe (localStorage) yazılır, sunucu onaylayınca silinir. Uygulama yeniden açılınca günlükte kalanlar sunucudaki kayıtla karşılaştırılır, tutmayan kullanıcıya gösterilir.
+- Gönderilmeyi bekleyen her değişiklik cihazda ayrıca bir günlüğe (localStorage) yazılır, sunucu onaylayınca silinir. Uygulama yeniden açılınca günlükte kalanlar sunucudaki kayıtla karşılaştırılır, tutmayan kullanıcıya gösterilir. Açıkken gelen ret de aynı yoldan denetlenir.
 - Ekran yalnızca Firestore dinleyicisinden beslenir: kronometre ekranda göründüyse kayıt cihaza yazılmıştır.
 - Profil oluşturma çevrimiçi işlemle (transaction) yapılır; davet kodunu sunucu kuralı denetler.
 - Kurallar cihaz saatine bakmaz: saati yanlış bir cihazın bekleyen kaydı reddedilip kaybolmasın.
@@ -87,5 +90,5 @@ Firebase'de e-postayla hesap açma herkese açıktır; davet kodu hesabı değil
 
 ## 5. Testler
 - Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri.
-- Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt ve bayat sürüm reddedilir, saati ters `onay` kaydı kabul edilir.
-- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma, 3 saat onayı, düzeltme ve silme.
+- Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt, bayat değişiklik ve bayat silme reddedilir, saati ters `onay` kaydı kabul edilir.
+- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme.

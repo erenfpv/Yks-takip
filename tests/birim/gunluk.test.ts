@@ -15,6 +15,12 @@ it('başka cihazın damgası varsa ya da kayıt yoksa reddedilmiştir', () => {
   expect(kabulEdildi(yaz, null)).toBe(false);
 });
 
+it('başlatma, kayıt sunucudaysa kabul edilmiştir; sonradan kaç kez değiştiği fark etmez', () => {
+  const baslat: Girdi = { tur: 'yaz', oturum: { ...o, bitis: null, durum: 'acik', surum: 'A', onceki: '' } };
+  expect(kabulEdildi(baslat, { ...o, surum: 'D', onceki: 'C' })).toBe(true);
+  expect(kabulEdildi(baslat, null)).toBe(false);
+});
+
 it('silme, kayıt sunucudan kalkınca kabul edilmiştir', () => {
   expect(kabulEdildi({ tur: 'sil', oturum: o }, null)).toBe(true);
   expect(kabulEdildi({ tur: 'sil', oturum: o }, o)).toBe(false);

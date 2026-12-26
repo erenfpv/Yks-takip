@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth } from './firebase';
 import { hepsiGonderildi } from './oturumlar';
 import { Pencere } from './Pencere';
@@ -7,10 +7,21 @@ import { Pencere } from './Pencere';
 export function Cikis({ eposta, kapat }: { eposta: string; kapat: () => void }) {
   const [durum, setDurum] = useState<'sor' | 'bekle' | 'uyar'>('sor');
 
+  // Beklerken "Vazgeç" denirse çıkış yapılmaz.
+  const acik = useRef(true);
+  useEffect(() => {
+    acik.current = true;
+    return () => {
+      acik.current = false;
+    };
+  }, []);
+
   async function cik() {
     if (durum === 'sor') {
       setDurum('bekle');
-      if (!(await hepsiGonderildi(3000))) {
+      const gonderildi = await hepsiGonderildi(3000);
+      if (!acik.current) return;
+      if (!gonderildi) {
         setDurum('uyar');
         return;
       }

@@ -51,21 +51,24 @@ function belgeye(o: Oturum) {
 const yeniKimlik = () => doc(collection(db, '_')).id;
 
 /**
- * Yazma hemen cihaza işlenir; dönen söz ancak sunucu onaylayınca tamamlanır.
- * Bu yüzden ekran bunu beklemez, sonucu günlük üzerinden görür.
+ * Yazma hemen cihaza işlenir; dönen söz ancak sunucu yanıt verince tamamlanır.
+ * Bu yüzden ekran bunu beklemez. Sonuç false ise yazma kabul edilmemiştir.
  */
-async function gonder(uid: string, girdi: Girdi, islem: Promise<void>): Promise<void> {
+async function gonder(uid: string, girdi: Girdi, islem: Promise<unknown>): Promise<boolean> {
   bekleyeneEkle(uid, girdi);
   try {
     await islem;
     bekleyendenCikar(uid, girdi.oturum.surum);
+    return true;
   } catch (hata) {
     console.error(hata);
-    reddet(uid, girdi);
+    // Ret kesin olmayabilir: yazma kabul edilmiş, yanıtı yolda kaybolmuş olabilir. Sunucuya bakılır.
+    kalanlariDenetle(uid).catch((e) => console.warn(e));
+    return false;
   }
 }
 
-export function baslat(uid: string, dersId: string): void {
+export function baslat(uid: string, dersId: string): Promise<boolean> {
   const o: Oturum = {
     id: yeniKimlik(),
     dersId,
@@ -75,37 +78,40 @@ export function baslat(uid: string, dersId: string): void {
     surum: yeniKimlik(),
     onceki: '',
   };
-  void gonder(uid, { tur: 'yaz', oturum: o }, setDoc(oturumBelgesi(uid, o.id), belgeye(o)));
+  return gonder(uid, { tur: 'yaz', oturum: o }, setDoc(oturumBelgesi(uid, o.id), belgeye(o)));
 }
 
-function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>): void {
+function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>): Promise<boolean> {
   const o: Oturum = { ...eski, ...degisen, surum: yeniKimlik(), onceki: eski.surum };
-  void gonder(uid, { tur: 'yaz', oturum: o }, updateDoc(oturumBelgesi(uid, o.id), belgeye(o)));
+  return gonder(uid, { tur: 'yaz', oturum: o }, updateDoc(oturumBelgesi(uid, o.id), belgeye(o)));
 }
 
-export function durdur(uid: string, o: Oturum): void {
-  guncelle(uid, o, durdurmaSonucu(o.baslangic, Date.now()));
+export function durdur(uid: string, o: Oturum): Promise<boolean> {
+  return guncelle(uid, o, durdurmaSonucu(o.baslangic, Date.now()));
 }
 
-export function onayla(uid: string, o: Oturum): void {
-  guncelle(uid, o, { durum: 'tamam' });
+export function onayla(uid: string, o: Oturum): Promise<boolean> {
+  return guncelle(uid, o, { durum: 'tamam' });
 }
 
 /** `sure` null ise saatlere dokunulmaz, yalnızca ders değişir. */
 export function duzelt(uid: string, o: Oturum, dersId: string, sure: number | null): void {
   const saatler =
     sure === null || o.bitis === null ? {} : sureyiUygula(o.baslangic, o.bitis, sure, Date.now());
-  guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' });
+  void guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' });
 }
 
+/** Önce işaretler, sonra siler: işaret bayat ekrandan geldiyse sunucu ikisini de reddeder. */
 export function sil(uid: string, o: Oturum): void {
   const girdi: Girdi = { tur: 'sil', oturum: { ...o, surum: yeniKimlik(), onceki: o.surum } };
-  void gonder(uid, girdi, deleteDoc(oturumBelgesi(uid, o.id)));
+  const belge = oturumBelgesi(uid, o.id);
+  const isaret = updateDoc(belge, belgeye({ ...girdi.oturum, durum: 'siliniyor' }));
+  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(belge)]));
 }
 
 /**
- * Önceki açılıştan kalan bekleyen değişiklikleri sunucudaki kayıtla karşılaştırır.
- * İnternet yoksa waitForPendingWrites bekler; bağlantı gelince devam eder.
+ * Sonucu bilinmeyen değişiklikleri (önceki açılıştan kalan ya da reddedilmiş görünen)
+ * sunucudaki kayıtla karşılaştırır. İnternet yoksa waitForPendingWrites bekler; bağlantı gelince devam eder.
  */
 export async function kalanlariDenetle(uid: string): Promise<void> {
   const kalan = oku('bekleyen', uid);
@@ -117,14 +123,15 @@ export async function kalanlariDenetle(uid: string): Promise<void> {
 
   for (const [id, girdi] of sonGirdi) {
     const surumler = kalan.filter((g) => g.oturum.id === id).map((g) => g.oturum.surum);
-    const simdiki = oku('bekleyen', uid).filter((g) => g.oturum.id === id);
     // Günlükten çıktıysa sonucu zaten belli; yeni bir değişiklik eklendiyse sonucu o belirler.
-    const sonucuBelirsiz =
-      simdiki.length > 0 && simdiki.every((g) => surumler.includes(g.oturum.surum));
-    if (sonucuBelirsiz) {
+    const sonucuBelirsiz = () => {
+      const simdiki = oku('bekleyen', uid).filter((g) => g.oturum.id === id);
+      return simdiki.length > 0 && simdiki.every((g) => surumler.includes(g.oturum.surum));
+    };
+    if (sonucuBelirsiz()) {
       const belge = await getDocFromServer(oturumBelgesi(uid, id));
       const sunucu = belge.exists() ? cevir(id, belge.data()) : null;
-      if (!kabulEdildi(girdi, sunucu)) reddet(uid, girdi);
+      if (sonucuBelirsiz() && !kabulEdildi(girdi, sunucu)) reddet(uid, girdi);
     }
     for (const s of surumler) bekleyendenCikar(uid, s);
   }

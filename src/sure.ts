@@ -1,4 +1,4 @@
-export type Durum = 'acik' | 'onay' | 'tamam';
+export type Durum = 'acik' | 'onay' | 'tamam' | 'siliniyor';
 
 export interface Oturum {
   id: string;

@@ -28,10 +28,30 @@ const ayarlar = TEST
 
 const uygulama = initializeApp(ayarlar);
 
+/**
+ * Firebase, açılışta hesabı sunucudan yenilemeyi dener ve telefonda 60 saniyeye kadar bekler.
+ * Ağa bağlı ama internete çıkamayan cihazda uygulama o sürede açılmaz. Yalnızca açılıştaki
+ * bu istekler 5 saniyede kesilir; Firebase kesintiyi "internet yok" sayar, kişi girişte kalır.
+ */
+const ACILIS_ISTEGI = /accounts:lookup|securetoken\.googleapis\.com/;
+const asilFetch = window.fetch;
+window.fetch = (istek, secenek) => {
+  const adres = istek instanceof Request ? istek.url : String(istek);
+  if (!ACILIS_ISTEGI.test(adres)) return asilFetch.call(window, istek, secenek);
+  const kesici = new AbortController();
+  const no = setTimeout(() => kesici.abort(), 5000);
+  return asilFetch
+    .call(window, istek, { ...secenek, signal: kesici.signal })
+    .finally(() => clearTimeout(no));
+};
+
 export const auth = initializeAuth(uygulama, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence],
 });
 auth.languageCode = 'tr';
+void auth.authStateReady().finally(() => {
+  window.fetch = asilFetch;
+});
 
 export const db = initializeFirestore(uygulama, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),

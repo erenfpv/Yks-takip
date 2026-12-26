@@ -66,8 +66,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
                 {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
               </p>
               <p className="soluk">
-                Kayıt başka bir cihazda değiştirilmiş olabilir. Geçerli olan, listede gördüğün hali.
-                Yanlışsa oradan düzeltebilirsin.
+                Kayıt başka bir cihazda değiştirilmiş ya da silinmiş olabilir. Geçerli olan, bu ekranda
+                gördüğün hali. Yanlışsa düzeltebilirsin.
               </p>
               <button onClick={() => reddiKapat(uid, o.surum)}>Tamam</button>
             </div>
@@ -90,6 +90,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             alan={alan}
             simdi={simdi}
             oturumlar={sonlar?.oturumlar ?? null}
+            eksikOlabilir={adet > SAYFA && !!sonlar?.onbellekten}
             adet={adet}
             dahaFazla={() => setAdet((a) => a + SAYFA)}
           />

@@ -94,5 +94,7 @@ export function dinle(geriCagir: () => void): () => void {
 export function kabulEdildi(girdi: Girdi, sunucu: Oturum | null): boolean {
   if (girdi.tur === 'sil') return sunucu === null;
   if (!sunucu) return false;
+  // Kimlikler benzersizdir: kayıt sunucudaysa onu başlatan yazma kabul edilmiştir.
+  if (girdi.oturum.onceki === '') return true;
   return sunucu.surum === girdi.oturum.surum || sunucu.onceki === girdi.oturum.surum;
 }

@@ -30,6 +30,7 @@ service cloud.firestore {
         && (
           (o.durum == 'acik' && o.bitis == null)
           || (o.durum == 'onay' && o.bitis is timestamp)
+          || (o.durum == 'siliniyor' && (o.bitis == null || o.bitis is timestamp))
           || (o.durum == 'tamam' && o.bitis is timestamp && o.bitis >= o.baslangic)
         );
     }
@@ -52,12 +53,19 @@ service cloud.firestore {
         allow create: if uye(uid)
           && oturumGecerli(request.resource.data)
           && request.resource.data.onceki == '';
-        // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir.
+        // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir. Bağlantı koptuğu için
+        // ikinci kez gönderilen aynı yazma kabul edilir.
         allow update: if uye(uid)
           && oturumGecerli(request.resource.data)
-          && request.resource.data.onceki == resource.data.surum
-          && request.resource.data.surum != resource.data.surum;
-        allow delete: if uye(uid);
+          && (
+            request.resource.data == resource.data
+            || (request.resource.data.onceki == resource.data.surum
+                && request.resource.data.surum != resource.data.surum)
+          );
+        // Silmeden önce kayıt "siliniyor" diye işaretlenir. İşaret bayat ekrandan geldiyse
+        // yukarıdaki kural onu reddeder; böylece doğru kayıt silinemez.
+        allow delete: if uye(uid)
+          && (resource == null || resource.data.durum == 'siliniyor');
       }
     }
   }

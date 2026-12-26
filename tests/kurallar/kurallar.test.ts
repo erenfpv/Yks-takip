@@ -93,8 +93,6 @@ it('herkes yalnızca kendi kayıtlarını görür ve değiştirir', async () => 
   await assertFails(updateDoc(doc(db('veli'), YOL), { ...acik, surum: 'B', onceki: 'A' }));
   await assertFails(deleteDoc(doc(db('veli'), YOL)));
   await assertFails(getDoc(doc(girissiz(), YOL)));
-
-  await assertSucceeds(deleteDoc(doc(db('ali'), YOL)));
 });
 
 it('başlat, durdur, düzelt zinciri geçer', async () => {
@@ -114,6 +112,31 @@ it('bayat ekrandan gelen art arda iki değişiklik de doğru kaydı ezemez', asy
     const son = await getDoc(doc(c.firestore() as never, YOL));
     expect((son.data() as unknown as { bitis: Timestamp }).bitis.toMillis()).toBe(t(11).toMillis());
   });
+});
+
+it('silme: işaretlenince silinir, işaretsiz ya da bayat işaretle silinmez', async () => {
+  const b = doc(db('ali'), YOL);
+  await sunucuda(YOL, { ...acik, bitis: t(11), durum: 'tamam', surum: 'B', onceki: 'A' });
+  await assertFails(deleteDoc(b));
+  await assertFails(updateDoc(b, { ...acik, durum: 'siliniyor', surum: 'X', onceki: 'A' }));
+  await assertFails(deleteDoc(b));
+
+  await assertSucceeds(updateDoc(b, { ...acik, bitis: t(11), durum: 'siliniyor', surum: 'C', onceki: 'B' }));
+  await assertFails(deleteDoc(doc(db('veli'), YOL)));
+  await assertSucceeds(deleteDoc(b));
+  // Yanıtı kaybolup yinelenen silme de sorun çıkarmaz.
+  await assertSucceeds(deleteDoc(b));
+});
+
+it('bağlantı koptuğu için yinelenen aynı yazma reddedilmez', async () => {
+  const b = doc(db('ali'), YOL);
+  const son = { ...acik, bitis: t(11), durum: 'tamam', surum: 'B', onceki: 'A' };
+  await assertSucceeds(setDoc(b, acik));
+  await assertSucceeds(setDoc(b, acik));
+  await assertSucceeds(updateDoc(b, son));
+  await assertSucceeds(updateDoc(b, son));
+  // Aynı damgayla başka içerik yinelenen yazma sayılmaz.
+  await assertFails(updateDoc(b, { ...son, bitis: t(12) }));
 });
 
 it('silinmiş kayıt eski bir değişiklikle geri gelmez', async () => {

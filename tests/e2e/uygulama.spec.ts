@@ -318,3 +318,83 @@ test('önce son 50 kayıt gelir, gerisi istenince; eksik günün toplamı yazıl
   await expect(page.locator('.liste h3').last()).toContainText('3 sa');
   await expect(page.getByRole('button', { name: 'Daha eskileri göster' })).toHaveCount(0);
 });
+
+test('bayat ekrandan silme doğru kaydı silmez', async ({ page, browser }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  const { baglam, sayfa: tablet } = await cihaz(browser);
+  await girisYap(tablet, eposta);
+  await baslat(page, 'AYT', 'Kimya');
+  await expect(tablet.getByRole('timer')).toBeVisible();
+  await baglam.setOffline(true);
+  const simdi = Date.now();
+  await page.clock.setFixedTime(simdi + 2 * SA);
+  await durdur(page);
+  await esitlendi(page);
+
+  await tablet.clock.setFixedTime(simdi + 14 * SA);
+  await durdur(tablet);
+  await tablet.getByRole('button', { name: 'Düzelt ya da sil' }).click();
+  await tablet.getByRole('button', { name: 'Kaydı sil' }).click();
+  await tablet.getByRole('button', { name: 'Evet, sil' }).click();
+  await expect(tablet.getByRole('heading', { name: 'Ne çalışacaksın?' })).toBeVisible();
+  await baglam.setOffline(false);
+
+  await expect(tablet.getByRole('heading', { name: 'Bu kayıt silinemedi' })).toHaveCount(1, { timeout: 25_000 });
+  await expect(satirlar(tablet).first()).toContainText('2 sa');
+  await page.reload();
+  await expect(satirlar(page).first()).toContainText('2 sa');
+  await esitlendi(page);
+  await expect(satirlar(page)).toHaveCount(1);
+  await baglam.close();
+});
+
+test('ağ var ama internet çalışmıyor: uygulama yine açılır, kronometre durdurulur', async ({ page }) => {
+  await uyeOl(page, yeniEposta());
+  await baslat(page, 'TYT', 'Biyoloji');
+  await esitlendi(page);
+  await cevrimdisiHazir(page);
+  // Sunuculara giden istekler ne yanıt alır ne de hata verir.
+  let askida = 0;
+  await page.context().route(/127\.0\.0\.1:(9099|8080)/, () => {
+    askida++;
+  });
+  const p = await kapatAc(page);
+  await expect(p.getByRole('timer')).toBeVisible({ timeout: 12_000 });
+  expect(askida).toBeGreaterThan(0);
+  await durdur(p);
+  await expect(satirlar(p).first()).toContainText('TYT Biyoloji');
+  await expect(p.getByText('Eşitleniyor')).toBeVisible();
+});
+
+test('internetsizken liste bitmiş gibi görünmez', async ({ page }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  const once = Date.now() - 24 * SA;
+  await kayitlariEkle(
+    eposta,
+    Array.from({ length: 60 }, (_, i) => ({ ders: 'tyt-fizik', basla: once - i * 12 * SA, dk: 30 })),
+  );
+  await expect(satirlar(page)).toHaveCount(50);
+  await esitlendi(page);
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Daha eskileri göster' }).click();
+  await expect(page.getByText('Daha eski kayıtlar internet gelince görünür.')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(satirlar(page)).toHaveCount(60, { timeout: 25_000 });
+  await expect(page.getByText('Daha eski kayıtlar internet gelince görünür.')).toHaveCount(0);
+});
+
+test('çıkışta beklerken vazgeçilirse hesapta kalınır', async ({ page }) => {
+  await uyeOl(page, yeniEposta());
+  await esitlendi(page);
+  await page.context().setOffline(true);
+  await baslat(page, 'TYT', 'Felsefe');
+  await page.getByRole('button', { name: 'Çık' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
+  await page.context().setOffline(false);
+  await esitlendi(page);
+  await page.waitForTimeout(3500);
+  await expect(page.getByRole('timer')).toBeVisible();
+});

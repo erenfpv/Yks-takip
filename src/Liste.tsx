@@ -10,10 +10,12 @@ interface Ozellik {
   /** null: henüz okunmadı. En fazla adet + 1 kayıt gelir. */
   oturumlar: Oturum[] | null;
   adet: number;
+  /** Cihazdaki kopyadan geldi; daha eskileri sunucuda olabilir. */
+  eksikOlabilir: boolean;
   dahaFazla: () => void;
 }
 
-export function Liste({ uid, alan, simdi, oturumlar, adet, dahaFazla }: Ozellik) {
+export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla }: Ozellik) {
   const [secili, setSecili] = useState<Oturum | null>(null);
   const dahaVar = (oturumlar?.length ?? 0) > adet;
   const gunler = useMemo(() => gunlereAyir((oturumlar ?? []).slice(0, adet)), [oturumlar, adet]);
@@ -29,7 +31,7 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, dahaFazla }: Ozellik)
           <h3>
             <span>{gunAdi(g.kayitlar[0]!.baslangic, simdi)}</span>
             {/* Günün kalanı henüz gelmemiş olabilir; eksik toplam yazma. */}
-            {!(dahaVar && i === gunler.length - 1) && <span>{dakikaYaz(g.toplamDk)}</span>}
+            {!((dahaVar || eksikOlabilir) && i === gunler.length - 1) && <span>{dakikaYaz(g.toplamDk)}</span>}
           </h3>
           <ul>
             {g.kayitlar.map((o) => (
@@ -48,6 +50,7 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, dahaFazla }: Ozellik)
         </section>
       ))}
       {dahaVar && <button onClick={dahaFazla}>Daha eskileri göster</button>}
+      {!dahaVar && eksikOlabilir && <p className="soluk">Daha eski kayıtlar internet gelince görünür.</p>}
       {secili && <Duzenle key={secili.surum} uid={uid} alan={alan} oturum={secili} kapat={() => setSecili(null)} />}
     </div>
   );
