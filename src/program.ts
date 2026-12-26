@@ -292,6 +292,10 @@ export function elleDuzelt(g: Gorev, dk: number, soru: number, eklenenGun: strin
   return elle;
 }
 
+/** Yalnız eksi düzeltme kısalır; hiçbir zaman artıya geçmez. */
+const kirp = (elle: number, kronometre: number): number =>
+  elle < 0 ? Math.min(0, Math.max(elle, 0 - kronometre)) : elle;
+
 /**
  * Bağlı kronometre kaydı silinince ya da kısalınca (`yeni`), elle yapılmış eksi düzeltme geride kalan
  * kayıttan büyük olabilir. Fazlası atılır; yoksa sonraki çalışmadan düşülürdü. null: gerek yok.
@@ -305,15 +309,15 @@ export function elleyiKirp(
   for (const [o, isaret] of [[eski, -1], [yeni, 1]] as const) {
     for (const [gun, e] of Object.entries(o ? kronometreEmegi([o]) : {})) {
       const k = (kronometre[gun] ??= { dk: 0, soru: 0 });
-      k.dk += isaret * e.dk;
-      k.soru += isaret * e.soru;
+      k.dk = Math.max(0, k.dk + isaret * e.dk);
+      k.soru = Math.max(0, k.soru + isaret * e.soru);
     }
   }
   const elle: Record<string, Emek> = {};
   let degisti = false;
   for (const [gun, e] of Object.entries(g.kayit?.elle ?? {})) {
     const k = kronometre[gun] ?? { dk: 0, soru: 0 };
-    const kirpilan = { dk: Math.max(e.dk, 0 - k.dk), soru: Math.max(e.soru, 0 - k.soru) };
+    const kirpilan = { dk: kirp(e.dk, k.dk), soru: kirp(e.soru, k.soru) };
     degisti ||= kirpilan.dk !== e.dk || kirpilan.soru !== e.soru;
     if (kirpilan.dk !== 0 || kirpilan.soru !== 0) elle[gun] = kirpilan;
   }

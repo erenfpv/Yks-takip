@@ -9,19 +9,18 @@ import type { Oturum } from './sure';
  */
 export type OturumGirdisi = { tur: 'yaz' | 'sil'; oturum: Oturum };
 export type DenemeGirdisi = { tur: 'yaz' | 'sil'; deneme: Deneme };
+/** Aynı yazmanın parçası olan başka bir girdi reddi zaten bildirir; ikinci bir uyarı çıkmaz. */
+type Sessiz = { sessiz?: true };
 /** `dk`, `soru`: kullanıcının ekranda gördüğü toplam; kaydedilemezse bu sayılar gösterilir. */
-export type IlerlemeGirdisi = { tur: 'yaz' | 'sil'; ilerleme: Ilerleme; dk: number; soru: number };
-export type ProgramGirdisi = {
+export type IlerlemeGirdisi = { tur: 'yaz' | 'sil'; ilerleme: Ilerleme; dk: number; soru: number } & Sessiz;
+export type ProgramGirdisi = Sessiz & {
   tur: 'yaz' | 'sil';
   program: { id: string; baslangic: string; bitis: string; surum: string; onceki: string };
   /** Kutuda yazılan. Kaydedilemezse aynı yazıyla kutu yeniden açılır. */
   metin: string | null;
   /** Kutu ilk açıldığındaki yazı: neyin değiştirildiği buna bakılarak anlaşılır. */
   temel: string | null;
-  /**
-   * Yazı dışındaki değişiklik, örneğin taşınan görevin adı. İkisi de boşsa kullanıcıya gösterilmez:
-   * aynı anda gönderilen öbür haftanın girdisi zaten bildirir.
-   */
+  /** Yazı dışındaki değişiklik, örneğin taşınan görevin adı. */
   aciklama: string | null;
 };
 export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi;
@@ -30,6 +29,7 @@ export const oturumMu = (g: Girdi): g is OturumGirdisi => 'oturum' in g;
 export const denemeMi = (g: Girdi): g is DenemeGirdisi => 'deneme' in g;
 export const ilerlemeMi = (g: Girdi): g is IlerlemeGirdisi => 'ilerleme' in g;
 export const programMi = (g: Girdi): g is ProgramGirdisi => 'program' in g;
+export const sessizMi = (g: Girdi): boolean => 'sessiz' in g && g.sessiz === true;
 export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
   if (denemeMi(g)) return g.deneme;
   if (ilerlemeMi(g)) return g.ilerleme;
@@ -101,8 +101,12 @@ function zincir(liste: Girdi[], surum: string): Set<string> {
   for (let s: string | undefined = surum; s && !damgalar.has(s); ) {
     damgalar.add(s);
     const aranan: string = s;
-    const g = liste.find((x) => kayitOf(x).surum === aranan);
-    s = g && kayitOf(g).onceki;
+    const yer = liste.findIndex((x) => kayitOf(x).surum === aranan);
+    if (yer < 0) break;
+    const { id, onceki } = kayitOf(liste[yer]!);
+    // Silinip aynı kimlikle yeniden açılmışsa (aynı tarihli hafta) silme de kabul edilmiş demektir.
+    const silme = liste.slice(0, yer).findLast((x) => x.tur === 'sil' && kayitOf(x).id === id);
+    s = onceki || (silme && kayitOf(silme).surum);
   }
   return damgalar;
 }
@@ -137,8 +141,7 @@ export function reddet(uid: string, girdi: Girdi): void {
   const { id, surum } = kayitOf(girdi);
   const kalir = (g: Girdi) =>
     kayitOf(g).surum !== surum && (kayitOf(g).id !== id || (!oturumMu(g) && g.tur === 'yaz'));
-  const sessiz = programMi(girdi) && girdi.tur === 'yaz' && girdi.metin === null && girdi.aciklama === null;
-  if (!sessiz) yaz('reddedilen', uid, (l) => [...l.filter(kalir), girdi]);
+  if (!sessizMi(girdi)) yaz('reddedilen', uid, (l) => [...l.filter(kalir), girdi]);
   bekleyendenCikar(uid, surum);
 }
 

@@ -205,6 +205,42 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
 
+test('kronometre kaydının silinmesi kabul edilmezse görevin elle düzeltmesi de olduğu gibi kalır', async ({ page, browser }) => {
+  const eposta = await programliAc(page);
+  await page.getByRole('button', { name: 'Örnek test: Başlat' }).click();
+  await expect(satir(page, 'Örnek test').getByRole('timer')).toBeVisible();
+  await saat(page, PAZARTESI + 50 * DK);
+  await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
+  await page.getByRole('button', { name: 'Soru çözmedim' }).click();
+  await page.getByRole('button', { name: 'Örnek test: Düzelt' }).first().click();
+  await page.getByLabel('Çalışılan dakika').fill('40');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await esitlendi(page);
+  const { baglam, sayfa: tablet } = await ikinciCihaz(browser, eposta);
+  await expect(satir(tablet, 'Örnek test')).toContainText('40 dk çalışıldı');
+
+  await baglam.setOffline(true);
+  await sekme(tablet, 'Kronometre');
+  await satirlar(tablet).first().getByRole('button').click();
+  await tablet.getByRole('button', { name: 'Kaydı sil' }).click();
+  await tablet.getByRole('button', { name: 'Evet, sil' }).click();
+  await expect(satirlar(tablet)).toHaveCount(0);
+  await sekme(page, 'Kronometre');
+  await satirlar(page).first().getByRole('button').click();
+  await page.getByLabel('Dakika').fill('45');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await esitlendi(page);
+
+  await baglam.setOffline(false);
+  await expect(tablet.getByRole('heading', { name: 'Bu kayıt silinemedi' })).toBeVisible({ timeout: 25_000 });
+  for (const c of [tablet, page]) {
+    await sekme(c, 'Haftalık Programım');
+    await expect(satir(c, 'Örnek test')).toContainText('35 dk çalışıldı');
+    await expect(c.locator('.uyari').locator('visible=true')).toHaveCount(0);
+  }
+  await baglam.close();
+});
+
 test('3 saati geçen görev kronometresi onaylanınca göreve yazılır', async ({ page }) => {
   await programliAc(page);
   await page.getByRole('button', { name: 'Örnek tekrar: Başlat' }).click();

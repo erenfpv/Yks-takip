@@ -13,11 +13,13 @@ import {
   updateDoc,
   waitForPendingWrites,
   where,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Alan } from './dersler';
 import type { OturumGirdisi } from './gunluk';
+import type { BirlikteYazma } from './programlar';
 import { durdurmaSonucu, sureyiUygula, type Oturum } from './sure';
 import { gonder, yeniKimlik } from './yazma';
 
@@ -74,9 +76,25 @@ interface Guncelleme {
   sonuc: Promise<boolean>;
 }
 
-function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>): Guncelleme {
+/** Kaydın yeni haline göre (silinince null) bağlı görevde de değişmesi gereken, varsa. */
+export type Birlikte = (eski: Oturum, yeni: Oturum | null) => BirlikteYazma | null;
+
+/** Kaydı ve bağlı görevin düzeltmesini tek seferde gönderir. */
+function kaydiYaz(uid: string, yeni: Oturum, ek: BirlikteYazma | null): Promise<void> {
+  const belge = oturumBelgesi(uid, yeni.id);
+  if (!ek) return updateDoc(belge, belgeye(yeni));
+  const yazim = writeBatch(db);
+  yazim.update(belge, belgeye(yeni));
+  ek.ekle(yazim);
+  const islem = yazim.commit();
+  void gonder(uid, ek.girdi, islem);
+  return islem;
+}
+
+function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>, birlikte?: Birlikte): Guncelleme {
   const yeni: Oturum = { ...eski, ...degisen, surum: yeniKimlik(), onceki: eski.surum };
-  return { yeni, sonuc: gonder(uid, { tur: 'yaz', oturum: yeni }, updateDoc(oturumBelgesi(uid, yeni.id), belgeye(yeni))) };
+  const islem = kaydiYaz(uid, yeni, birlikte?.(eski, yeni) ?? null);
+  return { yeni, sonuc: gonder(uid, { tur: 'yaz', oturum: yeni }, islem) };
 }
 
 export function durdur(uid: string, o: Oturum): Guncelleme {
@@ -93,18 +111,17 @@ export function soruYaz(uid: string, o: Oturum, soru: number): void {
 }
 
 /** `sure` null ise saatlere dokunulmaz, yalnızca ders değişir. */
-export function duzelt(uid: string, o: Oturum, dersId: string, sure: number | null): Oturum {
+export function duzelt(uid: string, o: Oturum, dersId: string, sure: number | null, birlikte?: Birlikte): Oturum {
   const saatler =
     sure === null || o.bitis === null ? {} : sureyiUygula(o.baslangic, o.bitis, sure, Date.now());
-  return guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' }).yeni;
+  return guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' }, birlikte).yeni;
 }
 
 /** Önce işaretler, sonra siler: işaret bayat ekrandan geldiyse sunucu ikisini de reddeder. */
-export function sil(uid: string, o: Oturum): void {
+export function sil(uid: string, o: Oturum, birlikte?: Birlikte): void {
   const girdi: OturumGirdisi = { tur: 'sil', oturum: { ...o, surum: yeniKimlik(), onceki: o.surum } };
-  const belge = oturumBelgesi(uid, o.id);
-  const isaret = updateDoc(belge, belgeye({ ...girdi.oturum, durum: 'siliniyor' }));
-  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(belge)]));
+  const isaret = kaydiYaz(uid, { ...girdi.oturum, durum: 'siliniyor' }, birlikte?.(o, null) ?? null);
+  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(oturumBelgesi(uid, o.id))]));
 }
 
 export interface Dinleme {

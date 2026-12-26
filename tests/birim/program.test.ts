@@ -252,6 +252,10 @@ describe('emek', () => {
       soru: 25,
     });
     expect(elleyiKirp(g, uzun, { ...uzun, bitis: uzun.baslangic + 45 * 60_000 })).toBeNull();
+    // Kayıt o arada başka cihazda silinmiş: elle eklenen emek büyümez, eksi olan artıya geçmez.
+    const arti = ilerleme(h, 'Örnek test', { elle: { '2027-01-02': { dk: 10, soru: -5 } } });
+    const silinmis = bul(gorevleriKur(h, [arti], []), 'Örnek test');
+    expect(elleyiKirp(silinmis, uzun, null)).toEqual({ elle: { '2027-01-02': { dk: 10, soru: 0 } }, dk: 10, soru: 0 });
   });
 
   it('taşınan görevin emeği çalışıldığı günde kalır; elle eklenen yazıldığı güne girer, azaltma önce o günden düşer', () => {

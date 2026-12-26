@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { bolumler, dersAdi, type Alan } from './dersler';
-import { duzelt, sil } from './oturumlar';
+import { duzelt, sil, type Birlikte } from './oturumlar';
 import { Pencere } from './Pencere';
 import { DAKIKA, dakika, oldugugibiOnaylanir, sureGecerli, type Oturum } from './sure';
 
@@ -10,12 +10,12 @@ interface Ozellik {
   oturum: Oturum;
   /** Onay bekleyen kayıt kesinleşince. */
   tamamlandi?: (o: Oturum) => void;
-  /** Kayıt düzeltilince ya da silinince (`yeni` null). */
-  degisti?: (eski: Oturum, yeni: Oturum | null) => void;
+  /** Kayıtla birlikte bağlı görevde değişecekler. */
+  birlikte?: Birlikte;
   kapat: () => void;
 }
 
-export function Duzenle({ uid, alan, oturum: o, tamamlandi, degisti, kapat }: Ozellik) {
+export function Duzenle({ uid, alan, oturum: o, tamamlandi, birlikte, kapat }: Ozellik) {
   const bilinen = oldugugibiOnaylanir(o.baslangic, o.bitis!);
   const ilkDk = bilinen ? dakika(o.bitis! - o.baslangic) : null;
   const [dersId, setDersId] = useState(o.dersId);
@@ -28,9 +28,8 @@ export function Duzenle({ uid, alan, oturum: o, tamamlandi, degisti, kapat }: Oz
   const listede = liste.some((b) => b.dersler.some((d) => d.id === o.dersId));
 
   const uygula = (sure: number | null) => {
-    const yeni = duzelt(uid, o, dersId, sure);
+    const yeni = duzelt(uid, o, dersId, sure, birlikte);
     if (o.durum !== 'tamam') tamamlandi?.(yeni);
-    degisti?.(o, yeni);
   };
 
   function kaydet(e: FormEvent) {
@@ -62,8 +61,7 @@ export function Duzenle({ uid, alan, oturum: o, tamamlandi, degisti, kapat }: Oz
           <button
             className="tehlike"
             onClick={() => {
-              sil(uid, o);
-              degisti?.(o, null);
+              sil(uid, o, birlikte);
               kapat();
             }}
           >

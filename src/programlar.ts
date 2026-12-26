@@ -9,10 +9,11 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type WriteBatch,
 } from 'firebase/firestore';
 import { bugunTarihi } from './deneme';
 import { db } from './firebase';
-import { ilerlemeleriUnut, type ProgramGirdisi } from './gunluk';
+import { ilerlemeleriUnut, type IlerlemeGirdisi, type ProgramGirdisi } from './gunluk';
 import {
   emekVar,
   haftaKimligi,
@@ -107,6 +108,20 @@ export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, d
   void ilerlemeKaydet(uid, ilerlemesi(g, { elle }), dk, soru);
 }
 
+/** Kronometre kaydıyla birlikte tek seferde gönderilen görev düzeltmesi: kayıt reddedilirse bu da olmaz. */
+export interface BirlikteYazma {
+  girdi: IlerlemeGirdisi;
+  ekle: (yazim: WriteBatch) => void;
+}
+
+export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, dk: number, soru: number): BirlikteYazma {
+  const i = ilerlemesi(g, { elle });
+  return {
+    girdi: { tur: 'yaz', ilerleme: i, dk, soru, sessiz: true },
+    ekle: (yazim) => yazim.update(ilerlemeBelgesi(uid, i.id), belgeye(i)),
+  };
+}
+
 export function konuIsaretle(uid: string, k: Konu, yapildi: boolean): Promise<boolean> {
   const i: Ilerleme = {
     ...{ id: k.id, hafta: k.hafta, tur: 'konu', gun: '', sira: k.sira, ders: '', ad: k.ad, yer: 'ev' },
@@ -186,8 +201,12 @@ export function yarinaTasi(uid: string, g: Gorev, h: Hafta, hedef: Hafta, bugun:
     if (!g.planda) return ilerlemeKaydet(uid, ilerlemesi(g, { gun }), g.gercek, g.cozulen);
     const yeni = yeniHal(h, { gorevler: { ...h.gorevler, [g.id]: plan } });
     yazim.update(haftaBelgesi(uid, h.id), belgeye(yeni));
-    if (g.kayit) yazim.update(ilerlemeBelgesi(uid, g.id), belgeye(ilerlemesi(g, { gun })));
-    return gonder(uid, programGirdisi('yaz', yeni, { aciklama }), yazim.commit());
+    const isaret = g.kayit && ilerlemesi(g, { gun });
+    if (isaret) yazim.update(ilerlemeBelgesi(uid, g.id), belgeye(isaret));
+    const islem = yazim.commit();
+    // İşaretin yeni damgası da günlüğe girer; yoksa bekleyen eski işaret reddedilmiş sanılırdı.
+    if (isaret) void gonder(uid, { tur: 'yaz', ilerleme: isaret, dk: g.gercek, soru: g.cozulen, sessiz: true }, islem);
+    return gonder(uid, programGirdisi('yaz', yeni, { aciklama }), islem);
   }
 
   // Yarın öbür haftada: görev orada açılır. Emek verilmişse bu haftadaki hali de olduğu gibi kalır.
@@ -209,7 +228,7 @@ export function yarinaTasi(uid: string, g: Gorev, h: Hafta, hedef: Hafta, bugun:
   if (!emekVar(g) && g.kayit) islemler.push(deleteDoc(ilerlemeBelgesi(uid, g.id)));
   const islem = Promise.all(islemler);
   // Eski haftanın damgası da günlüğe girer; yoksa o haftanın bekleyen yazısı reddedilmiş sanılırdı.
-  if (yeniEski) void gonder(uid, programGirdisi('yaz', yeniEski), islem);
+  if (yeniEski) void gonder(uid, programGirdisi('yaz', yeniEski, { sessiz: true }), islem);
   return gonder(uid, programGirdisi('yaz', yeniHedef, { aciklama }), islem);
 }
 

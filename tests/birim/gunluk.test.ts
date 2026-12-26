@@ -138,11 +138,17 @@ it('kabul edilen değişiklik, dayandığı öncekileri de günlükten çıkarı
   expect(oku('bekleyen', 'u6').map((g) => kayitOf(g).surum)).toEqual(['X']);
 });
 
-it('yazısı ve açıklaması olmayan program girdisi reddedilince ikinci bir uyarı çıkmaz', () => {
-  bekleyeneEkle('u7', { ...program('B', 'A'), metin: null });
-  reddet('u7', { ...program('B', 'A'), metin: null });
+it('silinip aynı tarihlerle yeniden açılan hafta geçtiyse silme reddedilmiş sayılmaz', () => {
+  const liste = [program('B', 'A'), { ...program('C', 'B'), tur: 'sil' as const, metin: null }, program('N', '')];
+  expect(kalanSurumler(liste, { surum: 'N', onceki: '' })).toEqual([]);
+  // Silme yoksa hafta başka cihazda silinmiştir: önceki yazı kabul edilmemiştir.
+  expect(kalanSurumler([program('B', 'A'), program('N', '')], { surum: 'N', onceki: '' })).toEqual(['B']);
+});
+
+it('sessiz girdi reddedilince ikinci bir uyarı çıkmaz', () => {
+  const g: Girdi = { ...program('B', 'A'), sessiz: true };
+  bekleyeneEkle('u7', g);
+  reddet('u7', g);
   expect(oku('bekleyen', 'u7')).toEqual([]);
   expect(kalan('u7')).toEqual([]);
-  reddet('u7', { ...program('C', 'A'), metin: null, aciklama: 'Taşınamadı.' });
-  expect(kalan('u7')).toEqual(['C']);
 });

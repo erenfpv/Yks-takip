@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dersAdi, type Alan } from './dersler';
 import { Duzenle } from './Duzenle';
+import type { Birlikte } from './oturumlar';
 import { dakikaYaz, gunAdi, gunlereAyir, saatYaz, sureYaz, type Oturum } from './sure';
 
 interface Ozellik {
@@ -13,10 +14,10 @@ interface Ozellik {
   /** Cihazdaki kopyadan geldi; daha eskileri sunucuda olabilir. */
   eksikOlabilir: boolean;
   dahaFazla: () => void;
-  degisti: (eski: Oturum, yeni: Oturum | null) => void;
+  birlikte: Birlikte;
 }
 
-export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla, degisti }: Ozellik) {
+export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla, birlikte }: Ozellik) {
   const [secili, setSecili] = useState<Oturum | null>(null);
   const dahaVar = (oturumlar?.length ?? 0) > adet;
   const gunler = useMemo(() => gunlereAyir((oturumlar ?? []).slice(0, adet)), [oturumlar, adet]);
@@ -58,7 +59,7 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFa
           uid={uid}
           alan={alan}
           oturum={secili}
-          degisti={degisti}
+          birlikte={birlikte}
           kapat={() => setSecili(null)}
         />
       )}

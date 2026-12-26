@@ -11,10 +11,11 @@ import { useCevrimici, useDenemeler, useGunluk, useKayitlar, useProgram, useSimd
 import { KalanGun } from './KalanGun';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
+import type { Birlikte } from './oturumlar';
 import { Pencere } from './Pencere';
 import { bagHaftasi, elleyiKirp } from './program';
 import { Program } from './Program';
-import { emegiDuzelt } from './programlar';
+import { birlikteDuzelt } from './programlar';
 import { gunAdi, saatYaz, sureYaz, type Oturum } from './sure';
 
 const SAYFA = 50;
@@ -41,10 +42,10 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     // Kabul edilmeyen işaretin yanında görevin şimdiki hali de gösterilir.
     ...reddedilen.filter(ilerlemeMi).map((g) => g.ilerleme.hafta),
   ]);
-  const kayitDegisti = (eski: Oturum, yeni: Oturum | null) => {
+  const birlikte: Birlikte = (eski, yeni) => {
     const g = program.gorevBul(eski.gorev);
     const e = g && elleyiKirp(g, eski, yeni);
-    if (e) emegiDuzelt(uid, g, e.elle, e.dk, e.soru);
+    return e ? birlikteDuzelt(uid, g, e.elle, e.dk, e.soru) : null;
   };
   // Göreve bağlı kronometre durunca çözülen soru sorulur.
   const [soruSor, setSoruSor] = useState<Oturum | null>(null);
@@ -164,7 +165,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
               eksikOlabilir={eksikOlabilir}
               adet={adet}
               dahaFazla={() => setAdet((a) => a + SAYFA)}
-              degisti={kayitDegisti}
+              birlikte={birlikte}
             />
           </section>
         </main>

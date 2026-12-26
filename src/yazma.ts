@@ -13,6 +13,7 @@ import {
   oturumMu,
   programMi,
   reddet,
+  sessizMi,
   type Girdi,
 } from './gunluk';
 
@@ -92,7 +93,10 @@ async function birKaydiDenetle(uid: string, id: string, girdi: Girdi, kalan: Gir
     };
     if (sonucuBelirsiz()) {
       const kabulMu = await sunucuyaSor(uid, girdi);
-      if (sonucuBelirsiz() && !kabulMu(girdi)) reddet(uid, girdi);
+      if (sonucuBelirsiz() && !kabulMu(girdi)) {
+        const gosterilecek = bekleyenler().findLast((g) => !sessizMi(g));
+        if (gosterilecek && !kabulMu(gosterilecek)) reddet(uid, gosterilecek);
+      }
     }
   }
   for (const s of surumler) bekleyendenCikar(uid, s);
