@@ -1,6 +1,14 @@
 rules_version = '2';
 
 service cloud.firestore {
+
+  // DAVET KODU: Yalnızca KODUN yazan yeri değiştir, iki yanındaki tırnaklar kalsın.
+  // En az 8 karakter; küçük İngilizce harf ve rakam kullan.
+  // Bu metni Firebase'e her yapıştırdığında kodunu yeniden yaz.
+  function davetKodu() {
+    return 'KODUN';
+  }
+
   match /databases/{database}/documents {
 
     // Giriş yapan kişi, bu kaydın sahibi mi?
@@ -16,8 +24,8 @@ service cloud.firestore {
 
     function davetKoduDogru(kod) {
       return kod is string
-        && kod.size() >= 8
-        && kod == get(/databases/$(database)/documents/ayarlar/davet).data.kod;
+        && davetKodu().trim().size() >= 8
+        && kod.trim().lower() == davetKodu().trim().lower();
     }
 
     function oturumGecerli(o) {
@@ -35,9 +43,35 @@ service cloud.firestore {
         );
     }
 
-    // Davet kodu: yalnızca Firebase ekranından görülür ve değiştirilir.
-    match /ayarlar/{belge} {
-      allow read, write: if false;
+    function denemeGecerli(d) {
+      return d.keys().hasOnly(['tur', 'tarih', 'ad', 'sure', 'not', 'sonuclar', 'durum', 'surum', 'onceki'])
+        && d.keys().hasAll(['tur', 'tarih', 'ad', 'sure', 'not', 'sonuclar', 'durum', 'surum', 'onceki'])
+        && d.tur in ['tyt', 'ayt', 'tyt-brans', 'ayt-brans']
+        && d.tarih is string && d.tarih.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && d.ad is string && d.ad.size() > 0 && d.ad.size() <= 100
+        && (d.sure == null || (d.sure is int && d.sure > 0 && d.sure <= 1440))
+        && d.not is string && d.not.size() <= 2000
+        // Derslerin sayılarına tek tek bakılmaz: dolu bir denemede Firebase'in işlem sınırı aşılır.
+        && d.sonuclar is map && d.sonuclar.size() > 0
+        && d.sonuclar.keys().hasOnly(['turkce', 'sosyal', 'matematik', 'fen', 'temel-matematik', 'geometri',
+          'fizik', 'kimya', 'biyoloji', 'edebiyat-sosyal1', 'sosyal2', 'yabanci-dil'])
+        && d.durum in ['tamam', 'siliniyor']
+        && d.surum is string && d.surum.size() > 0 && d.surum.size() <= 64
+        && d.onceki is string && d.onceki.size() <= 64;
+    }
+
+    // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir. Bağlantı koptuğu için
+    // ikinci kez gönderilen aynı yazma kabul edilir.
+    function guncelDegisiklik() {
+      return request.resource.data == resource.data
+        || (request.resource.data.onceki == resource.data.surum
+            && request.resource.data.surum != resource.data.surum);
+    }
+
+    // Silmeden önce kayıt "siliniyor" diye işaretlenir. İşaret bayat ekrandan geldiyse
+    // yukarıdaki kural onu reddeder; böylece doğru kayıt silinemez.
+    function silinebilir() {
+      return resource == null || resource.data.durum == 'siliniyor';
     }
 
     match /kullanicilar/{uid} {
@@ -53,19 +87,21 @@ service cloud.firestore {
         allow create: if uye(uid)
           && oturumGecerli(request.resource.data)
           && request.resource.data.onceki == '';
-        // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir. Bağlantı koptuğu için
-        // ikinci kez gönderilen aynı yazma kabul edilir.
         allow update: if uye(uid)
           && oturumGecerli(request.resource.data)
-          && (
-            request.resource.data == resource.data
-            || (request.resource.data.onceki == resource.data.surum
-                && request.resource.data.surum != resource.data.surum)
-          );
-        // Silmeden önce kayıt "siliniyor" diye işaretlenir. İşaret bayat ekrandan geldiyse
-        // yukarıdaki kural onu reddeder; böylece doğru kayıt silinemez.
-        allow delete: if uye(uid)
-          && (resource == null || resource.data.durum == 'siliniyor');
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /denemeler/{denemeId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && denemeGecerli(request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && denemeGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
       }
     }
   }

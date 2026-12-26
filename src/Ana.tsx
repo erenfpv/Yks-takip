@@ -1,20 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Cikis } from './Cikis';
+import { Ayarlar } from './Ayarlar';
+import { Denemelerim } from './Denemelerim';
 import type { Alan } from './dersler';
 import { dersAdi } from './dersler';
-import { reddiKapat } from './gunluk';
-import { useCevrimici, useGunluk, useKayitlar, useSimdi } from './kancalar';
+import { useGezinme, type Sekme } from './gezinme';
+import { denemeMi, oturumMu, reddiKapat } from './gunluk';
+import { useCevrimici, useDenemeler, useGunluk, useKayitlar, useSimdi } from './kancalar';
 import { KalanGun } from './KalanGun';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
+import { Pencere } from './Pencere';
 import { gunAdi, saatYaz, sureYaz } from './sure';
 
 const SAYFA = 50;
 
+const SEKMELER: { id: Sekme; ad: string }[] = [
+  { id: 'denemeler', ad: 'Denemelerim' },
+  { id: 'kronometre', ad: 'Kronometre' },
+  { id: 'program', ad: 'Haftalık Programım' },
+];
+
 export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: Alan }) {
   const [adet, setAdet] = useState(SAYFA);
-  const [cikis, setCikis] = useState(false);
+  const [ayarlar, setAyarlar] = useState(false);
+  const gezinme = useGezinme();
+  const { sekme } = gezinme;
   const { aciklar, sonlar, hata } = useKayitlar(uid, adet);
+  const denemeler = useDenemeler(uid);
   const bekleyen = useGunluk('bekleyen', uid);
   const reddedilen = useGunluk('reddedilen', uid);
   const cevrimici = useCevrimici();
@@ -28,80 +40,136 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const calisanlar = aciklar?.oturumlar.filter((o) => o.durum === 'acik') ?? [];
   const onaylar = aciklar?.oturumlar.filter((o) => o.durum === 'onay') ?? [];
   const esitlendi =
-    bekleyen.length === 0 && !!aciklar && !aciklar.onbellekten && !!sonlar && !sonlar.onbellekten;
+    bekleyen.length === 0 &&
+    !!aciklar &&
+    !aciklar.onbellekten &&
+    !!sonlar &&
+    !sonlar.onbellekten &&
+    (denemeler.hata || !denemeler.onbellekten);
   // Cihazdaki kopya sunucudakinden kısa olabilir: "daha eski" istendiyse ya da internetsiz silindiyse.
-  const silinen = bekleyen.filter((g) => g.tur === 'sil').length;
+  const silinen = bekleyen.filter((g) => oturumMu(g) && g.tur === 'sil').length;
   const eksikOlabilir =
     !!sonlar?.onbellekten && (adet > SAYFA || sonlar.oturumlar.length + silinen > adet);
   const durum = !cevrimici ? 'yok' : esitlendi ? 'tamam' : 'suruyor';
 
+  const isaretli: Record<Sekme, boolean> = {
+    denemeler: reddedilen.some(denemeMi),
+    kronometre: reddedilen.some(oturumMu),
+    program: false,
+  };
+
   return (
-    <div className="sayfa">
-      <header>
-        <h1>YKS Takip</h1>
-        <span className={`esitleme ${durum}`} role="status">
-          {durum === 'yok'
-            ? 'İnternet yok, kayıtlar bu cihazda'
-            : durum === 'tamam'
-              ? 'Eşitlendi'
-              : 'Eşitleniyor'}
-        </span>
-        <button className="yazi-dugme" onClick={() => setCikis(true)}>
-          Çık
-        </button>
-      </header>
-
-      <div className="sutunlar">
-        <section className="sutun" aria-label="Kronometre">
-          <KalanGun alan={alan} simdi={simdi} />
-
-          {hata && (
-            <div className="kutu uyari" role="alert">
-              <p>Kayıtlarına ulaşılamadı. İnternetini kontrol edip yeniden dene.</p>
-              <button onClick={() => location.reload()}>Yeniden dene</button>
-            </div>
-          )}
-
-          {reddedilen.map(({ tur, oturum: o }) => (
-            <div key={o.surum} className="kutu uyari" role="alert">
-              <h2>{tur === 'sil' ? 'Bu kayıt silinemedi' : 'Bu değişiklik kaydedilemedi'}</h2>
-              <p>
-                {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)}
-                {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
-              </p>
-              <p className="soluk">
-                Kayıt başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Geçerli olan, bu
-                ekranda gördüğün hali. Yanlışsa düzeltebilirsin.
-              </p>
-              <button onClick={() => reddiKapat(uid, o.surum)}>Tamam</button>
-            </div>
+    <>
+      <nav className="ust-sekmeler" aria-label="Sayfalar">
+        <div>
+          {SEKMELER.map((s) => (
+            <button key={s.id} aria-current={s.id === sekme ? 'page' : undefined} onClick={() => gezinme.sekmeSec(s.id)}>
+              {s.ad}
+              {isaretli[s.id] && <span className="isaret" role="img" aria-label="uyarı var" />}
+            </button>
           ))}
+        </div>
+      </nav>
+      <div className="sayfa">
+        <header>
+          <h1>YKS Takip</h1>
+          <span className={`esitleme ${durum}`} role="status">
+            {durum === 'yok'
+              ? 'İnternet yok, kayıtlar bu cihazda'
+              : durum === 'tamam'
+                ? 'Eşitlendi'
+                : 'Eşitleniyor'}
+          </span>
+          <button className="yazi-dugme simge" aria-label="Ayarlar" onClick={() => setAyarlar(true)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
+            </svg>
+          </button>
+        </header>
 
-          {onaylar.map((o) => (
-            <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} />
-          ))}
+        <main className="sutunlar" hidden={sekme !== 'kronometre'}>
+          <section className="sutun" aria-label="Kronometre">
+            <KalanGun alan={alan} simdi={simdi} />
 
-          {aciklar === null
-            ? null
-            : calisanlar.length > 0
-              ? calisanlar.map((o) => <Calisan key={o.id} uid={uid} oturum={o} />)
-              : <Secici uid={uid} alan={alan} />}
-        </section>
+            {hata && (
+              <div className="kutu uyari" role="alert">
+                <p>Kayıtlarına ulaşılamadı. İnternetini kontrol edip yeniden dene.</p>
+                <button onClick={() => location.reload()}>Yeniden dene</button>
+              </div>
+            )}
 
-        <section className="sutun" aria-label="Kayıtlar">
-          <Liste
+            {reddedilen.filter(oturumMu).map(({ tur, oturum: o }) => (
+              <div key={o.surum} className="kutu uyari" role="alert">
+                <h2>{tur === 'sil' ? 'Bu kayıt silinemedi' : 'Bu değişiklik kaydedilemedi'}</h2>
+                <p>
+                  {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)}
+                  {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
+                </p>
+                <p className="soluk">
+                  Kayıt başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Geçerli olan, bu
+                  ekranda gördüğün hali. Yanlışsa düzeltebilirsin.
+                </p>
+                <button onClick={() => reddiKapat(uid, o.surum)}>Tamam</button>
+              </div>
+            ))}
+
+            {onaylar.map((o) => (
+              <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} />
+            ))}
+
+            {aciklar === null
+              ? null
+              : calisanlar.length > 0
+                ? calisanlar.map((o) => <Calisan key={o.id} uid={uid} oturum={o} />)
+                : <Secici uid={uid} alan={alan} />}
+          </section>
+
+          <section className="sutun" aria-label="Kayıtlar">
+            <Liste
+              uid={uid}
+              alan={alan}
+              simdi={simdi}
+              oturumlar={sonlar?.oturumlar ?? null}
+              eksikOlabilir={eksikOlabilir}
+              adet={adet}
+              dahaFazla={() => setAdet((a) => a + SAYFA)}
+            />
+          </section>
+        </main>
+
+        <main hidden={sekme !== 'denemeler'}>
+          <Denemelerim
             uid={uid}
             alan={alan}
-            simdi={simdi}
-            oturumlar={sonlar?.oturumlar ?? null}
-            eksikOlabilir={eksikOlabilir}
-            adet={adet}
-            dahaFazla={() => setAdet((a) => a + SAYFA)}
+            denemeler={denemeler}
+            reddedilen={reddedilen.filter(denemeMi)}
+            cevrimici={cevrimici}
+            gezinme={gezinme}
           />
-        </section>
-      </div>
+        </main>
 
-      {cikis && <Cikis eposta={eposta} kapat={() => setCikis(false)} />}
-    </div>
+        <main hidden={sekme !== 'program'}>
+          <div className="kutu yakinda">
+            <h2>Haftalık Programım</h2>
+            <p className="soluk">Yakında</p>
+          </div>
+        </main>
+
+        {/* Gizli bir sekmenin içinde kalmasın diye pencereler burada durur. */}
+        {ayarlar && <Ayarlar eposta={eposta} alan={alan} yarimForm={gezinme.yarimForm()} kapat={() => setAyarlar(false)} />}
+        {gezinme.silmeSorusu && (
+          <Pencere baslik="Yazdıkların silinsin mi?" kapat={gezinme.soruyuKapat}>
+            <p>Bu denemeyi henüz kaydetmedin. Çıkarsan yazdıkların kaybolur.</p>
+            <div className="yanyana">
+              <button className="tehlike" onClick={gezinme.kapat}>
+                Sil ve çık
+              </button>
+              <button onClick={gezinme.soruyuKapat}>Yazmaya dön</button>
+            </div>
+          </Pencere>
+        )}
+      </div>
+    </>
   );
 }

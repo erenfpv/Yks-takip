@@ -10,14 +10,12 @@ Ne yaptığı [SPEC.md](SPEC.md) dosyasında yazar.
 
 1. **Authentication → Sign-in method → Email/Password** seçeneğini aç. Alttaki "Email link" kapalı kalsın.
 2. **Firestore Database → Create database.** "Production mode" seç. Yer olarak Avrupa'yı (`eur3`) seçebilirsin; bu sonradan değişmez.
-3. **Firestore Database → Rules.** Oradaki metnin tamamını sil, [firestore.rules](firestore.rules) dosyasının tamamını yapıştır, **Publish**'e bas.
-4. **Firestore Database → Data → Start collection.** Davet kodunu burada belirlersin:
-   - Collection ID: `ayarlar`
-   - Document ID: `davet`
-   - Field: `kod`, Type: `string`, Value: kendi belirlediğin kod
+3. **Firestore Database → Rules.** Oradaki metnin tamamını sil, [firestore.rules](firestore.rules) dosyasının tamamını yapıştır.
+4. Yapıştırdığın metnin başında `return 'KODUN';` satırı var. **KODUN** yazan yere kendi davet kodunu yaz, tırnaklar kalsın. Sonra **Publish**'e bas.
 
-Kod en az 8 karakter olsun; küçük harf ve rakam kullan, Türkçe harf kullanma. Kodu GitHub'a yazma.
-Değiştirmek istersen aynı yerden değiştir; eski üyeler etkilenmez.
+Kod en az 8 karakter olsun; küçük İngilizce harf ve rakam kullan (ı, ş, ğ gibi harfler olmasın). Kodu GitHub'a yazma.
+Değiştirmek istersen aynı satırdan değiştir; eski üyeler etkilenmez.
+Kural metnini ileride yeniden yapıştırırsan kodunu da yeniden yazman gerekir. Yazmazsan yeni kimse kayıt olamaz.
 
 ### 2. GitHub
 1. **Settings → General → Repository name:** `yks-takip` yap (küçük harf). Adres buna göre oluşur.

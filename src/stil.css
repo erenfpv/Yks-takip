@@ -9,12 +9,20 @@
   --vurgu-yazi: #1d1503;
   --tehlike: #ff9b8a;
   --iyi: #8fc79a;
+  --grafik: #338ced;
+  --dogru: #00a888;
+  --yanlis: #e76624;
+  --bos: #596159;
   color-scheme: dark;
   font: 17px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -30,6 +38,7 @@ h2,
 h3,
 p,
 ul,
+figure,
 fieldset {
   margin: 0;
   padding: 0;
@@ -50,6 +59,7 @@ ul {
 
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -188,6 +198,7 @@ fieldset .soluk {
 }
 
 input,
+textarea,
 select {
   width: 100%;
   min-height: 50px;
@@ -202,7 +213,7 @@ select {
 .sayfa {
   max-width: 62rem;
   margin: 0 auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+  padding: 0.25rem calc(1rem + env(safe-area-inset-right))
     calc(2rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
 }
 
@@ -403,4 +414,499 @@ dialog[open] {
 
 dialog::backdrop {
   background: rgb(0 0 0 / 0.65);
+}
+
+/* Üst sekmeler */
+.ust-sekmeler {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border-bottom: 1px solid var(--cizgi);
+  background: var(--zemin);
+}
+
+.ust-sekmeler > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 0.5rem;
+}
+
+.ust-sekmeler button {
+  position: relative;
+  min-height: 50px;
+  padding: 0 0.2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--soluk);
+  font-size: clamp(0.78rem, 3.9vw, 1rem);
+  white-space: nowrap;
+}
+
+.ust-sekmeler button[aria-current] {
+  border-bottom-color: var(--vurgu);
+  color: var(--yazi);
+  font-weight: 650;
+}
+
+.ust-sekmeler button:focus-visible {
+  outline-offset: -3px;
+}
+
+.isaret {
+  position: absolute;
+  top: 9px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tehlike);
+}
+
+.simge {
+  display: grid;
+  place-content: center;
+  min-width: 44px;
+}
+
+.simge svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.yakinda {
+  padding-block: 3rem;
+  text-align: center;
+}
+
+/* Denemelerim */
+.geri {
+  align-self: flex-start;
+  margin-left: -1rem;
+}
+
+.ikaz {
+  color: var(--vurgu);
+  font-weight: 400;
+}
+
+textarea {
+  resize: vertical;
+}
+
+/* iPhone tarih kutusunu ekrandan taşırmasın. */
+input[type='date'] {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  text-align: left;
+}
+
+.deneme-listesi li + li {
+  border-top: 1px solid var(--yuzey-2);
+}
+
+.deneme-listesi button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 1rem;
+  width: 100%;
+  padding: 0.7rem 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.deneme-basi {
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.deneme-notu {
+  white-space: pre-wrap;
+}
+
+/* Form */
+.deneme-formu > .yanyana > label {
+  flex: 1 1 0;
+}
+
+.ders-satiri {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ders-ad {
+  font-weight: 650;
+}
+
+.ders-ad .soluk {
+  font-weight: 400;
+}
+
+.ders-sayilar {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.ders-sayilar input {
+  padding-inline: 0.6rem;
+}
+
+.ders-sonucu {
+  flex: 0 0 5.2rem;
+  align-self: end;
+  white-space: nowrap;
+  min-height: 50px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ders-sonucu b {
+  color: var(--yazi);
+}
+
+details {
+  display: flex;
+  flex-direction: column;
+}
+
+summary {
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--soluk);
+  cursor: pointer;
+}
+
+details .ders-satiri {
+  margin-top: 0.75rem;
+}
+
+/* İçe aktarma */
+.aktar-listesi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.aktar-listesi .kutu {
+  gap: 0.3rem;
+  border: 1px solid transparent;
+}
+
+.aktar-listesi .hatali {
+  border-color: var(--tehlike);
+}
+
+.aktar-listesi .var {
+  opacity: 0.7;
+}
+
+.aktar-basi {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.aktar-basi .durum {
+  flex: none;
+  color: var(--iyi);
+  font-size: 0.9rem;
+}
+
+.hatali .durum {
+  color: var(--tehlike);
+}
+
+.var .durum {
+  color: var(--soluk);
+}
+
+/* Grafikler */
+.grafik-izgara {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.grafik-izgara.kucukler {
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(9.2rem, 1fr));
+}
+
+.kucukler .kutu {
+  padding: 0.8rem 0.6rem 0.4rem 0.8rem;
+}
+
+@media (min-width: 820px) {
+  .grafik-izgara:not(.kucukler) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .grafik-izgara.kucukler {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.grafik figcaption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: baseline;
+}
+
+.grafik strong {
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+
+.grafik-okuma {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grafik.kucuk .grafik-ad {
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.grafik.kucuk strong {
+  font-size: 1.1rem;
+}
+
+.grafik.kucuk .grafik-okuma {
+  font-size: 0.75rem;
+}
+
+.grafik svg {
+  display: block;
+  /* Yana sürükleyince noktalar gezilir, aşağı yukarı sürükleyince sayfa kayar. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grafik svg text {
+  fill: var(--soluk);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.izgara {
+  stroke: var(--yuzey-2);
+}
+
+.sifir {
+  stroke: var(--soluk);
+}
+
+.imlec {
+  stroke: var(--soluk);
+}
+
+.cizgi {
+  fill: none;
+  stroke: var(--grafik);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nokta {
+  fill: var(--grafik);
+  stroke: var(--yuzey);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.nokta.brans {
+  fill: var(--yuzey);
+  stroke: var(--grafik);
+}
+
+.suzgec .sekmeler {
+  flex: 1;
+  background: var(--yuzey);
+}
+
+.aciklama {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.aciklama > :not(:first-child) {
+  margin-left: 0.6rem;
+}
+
+.nokta-ornek {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--grafik);
+  border-radius: 50%;
+  background: var(--grafik);
+}
+
+.nokta-ornek.brans {
+  background: none;
+}
+
+.renk {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.dogru {
+  background: var(--dogru);
+}
+
+.yanlis {
+  background: var(--yanlis);
+}
+
+.bos {
+  background: var(--bos);
+}
+
+.cubuklar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cubuklar figcaption {
+  font-weight: 650;
+}
+
+.cubuklar ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.cubuklar li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  font-size: 0.95rem;
+}
+
+.cubuklar li.alt {
+  color: var(--soluk);
+}
+
+/* Yalnızca ad içeriden başlar; çubuklar aynı ölçekte kalır. */
+.cubuklar li.alt > :first-child {
+  padding-left: 0.9rem;
+}
+
+.cubuklar .deger {
+  font-variant-numeric: tabular-nums;
+}
+
+.yigma,
+.kanal {
+  grid-column: 1 / -1;
+  height: 14px;
+}
+
+.alt .yigma,
+.alt .kanal {
+  height: 10px;
+}
+
+.yigma {
+  display: flex;
+  gap: 2px;
+}
+
+.yigma i {
+  flex: 0 1 0;
+  min-width: 2px;
+}
+
+.yigma i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.kanal {
+  position: relative;
+  border-radius: 0 4px 4px 0;
+  background: var(--yuzey-2);
+}
+
+.kanal i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--grafik);
+}
+
+.kanal i.eksi {
+  border-radius: 4px 0 0 4px;
+}
+
+.kanal b {
+  position: absolute;
+  inset-block: -2px;
+  width: 1px;
+  background: var(--yazi);
+}
+
+.tablo-kutusu {
+  overflow-x: auto;
+  padding-inline: 0.8rem;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+caption {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.45rem 0.2rem;
+  border-bottom: 1px solid var(--yuzey-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  color: var(--soluk);
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+
+th:first-child {
+  text-align: left;
+}
+
+tbody th {
+  font-weight: 650;
+}
+
+tr.alt th {
+  padding-left: 0.7rem;
+  color: var(--soluk);
+  font-weight: 400;
 }

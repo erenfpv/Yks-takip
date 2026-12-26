@@ -1,0 +1,379 @@
+import { useMemo, useState } from 'react';
+import { Aktar } from './Aktar';
+import {
+  SOSYAL,
+  bransDersleri,
+  bransMi,
+  denemeAnahtari,
+  dersSonucu,
+  hepsiSirayla,
+  net,
+  netYaz,
+  sinavAdi,
+  sinavDersleri,
+  sinavi,
+  tamMi,
+  tarihYaz,
+  toplamNet,
+  turAdi,
+  yuzde,
+  yuzdeYaz,
+  type Deneme,
+  type Sinav,
+} from './deneme';
+import { DenemeFormu } from './DenemeFormu';
+import { denemeEkle, denemeGuncelle, denemeSil } from './denemeler';
+import { DenemeSayfasi } from './DenemeSayfasi';
+import type { Alan } from './dersler';
+import type { useGezinme } from './gezinme';
+import { CizgiGrafik, type Nokta } from './Grafik';
+import { reddiKapat, type DenemeGirdisi } from './gunluk';
+import type { DenemeDurumu } from './kancalar';
+
+interface Ozellik {
+  uid: string;
+  alan: Alan;
+  denemeler: DenemeDurumu;
+  reddedilen: DenemeGirdisi[];
+  cevrimici: boolean;
+  gezinme: ReturnType<typeof useGezinme>;
+}
+
+const BOS: Deneme[] = [];
+
+export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezinme }: Ozellik) {
+  const { hata, onbellekten, yenidenDene } = denemeler;
+  const liste = denemeler.liste ?? BOS;
+  const hazir = denemeler.liste !== null;
+  const { gorunum: g, ac, geri, kapat } = gezinme;
+  const [bilgi, setBilgi] = useState<string | null>(null);
+
+  const formuAc = (eski: Deneme | null, ret: DenemeGirdisi | null = null) => {
+    setBilgi(null);
+    ac({ tur: 'form', eski, ilk: ret?.deneme ?? null, ret: ret?.deneme.surum ?? null });
+  };
+
+  return (
+    <>
+      {/* Üstüne sayfa açılınca da yerinde durur; dönünce seçimler kaybolmaz. */}
+      <div className="sutun" hidden={g !== null}>
+        {hata && (
+          <div className="kutu uyari" role="alert">
+            <h2>Denemelerine ulaşılamadı</h2>
+            <p>
+              Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir. Yapıştırıp yayınladıktan bir dakika
+              sonra yeniden dene. Kronometre bundan etkilenmez.
+            </p>
+            <button onClick={yenidenDene}>Yeniden dene</button>
+          </div>
+        )}
+
+        {reddedilen.map((r) => (
+          <div key={r.deneme.surum} className="kutu uyari" role="alert">
+            <h2>{r.tur === 'sil' ? 'Bu deneme silinemedi' : 'Bu deneme kaydedilemedi'}</h2>
+            <p>
+              {r.deneme.ad} · {turAdi(r.deneme.tur, alan)} · {tarihYaz(r.deneme.tarih)}
+            </p>
+            {r.tur === 'sil' ? (
+              <p className="soluk">Başka bir cihazda değişmiş olabilir. Son hali listede duruyor.</p>
+            ) : (
+              <>
+                <p className="soluk">
+                  Başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Yazdığın sayılar duruyor; formu açıp
+                  yeniden kaydedebilirsin.
+                </p>
+                <button
+                  className="vurgulu"
+                  disabled={hata || !hazir}
+                  onClick={() => formuAc(liste.find((d) => d.id === r.deneme.id) ?? null, r)}
+                >
+                  Formu bu sayılarla aç
+                </button>
+              </>
+            )}
+            <button onClick={() => reddiKapat(uid, r.deneme.surum)}>
+              {r.tur === 'sil' ? 'Tamam' : 'Bu sayıları sil'}
+            </button>
+          </div>
+        ))}
+
+        <div className="yanyana">
+          <button className="vurgulu" disabled={hata || !hazir} onClick={() => formuAc(null)}>
+            Deneme ekle
+          </button>
+          <button
+            disabled={hata || !hazir}
+            onClick={() => {
+              setBilgi(null);
+              ac({ tur: 'aktar' });
+            }}
+          >
+            İçe aktar
+          </button>
+        </div>
+        {bilgi && (
+          <p className="bilgi" role="status">
+            {bilgi}
+          </p>
+        )}
+
+        {hazir && !hata && liste.length === 0 && (
+          <p className="soluk">
+            {onbellekten && !cevrimici
+              ? 'Bu cihazda deneme yok. Başka cihazda eklediklerin internet gelince görünür.'
+              : 'Henüz deneme yok. İlkini ekle; grafikler kendiliğinden oluşur.'}
+          </p>
+        )}
+        {liste.length > 0 && (
+          <>
+            <GenelNet liste={liste} alan={alan} />
+            <DersGrafikleri liste={liste} alan={alan} />
+            <DenemeListesi liste={liste} alan={alan} sec={(id) => ac({ tur: 'deneme', id })} />
+          </>
+        )}
+      </div>
+
+      {g && (
+        <div className="sutun">
+          <button className="yazi-dugme geri" onClick={geri}>
+            ‹ Geri
+          </button>
+          {g.tur === 'deneme' && (
+            <DenemeSayfasi
+              alan={alan}
+              deneme={liste.find((d) => d.id === g.id) ?? null}
+              kapali={hata}
+              duzelt={formuAc}
+              sil={(d) => {
+                kapat();
+                denemeSil(uid, d);
+              }}
+            />
+          )}
+          {g.tur === 'form' && (
+            <DenemeFormu
+              alan={alan}
+              eski={g.eski}
+              ilk={g.ilk}
+              mevcut={liste}
+              kirliBildir={gezinme.kirliBildir}
+              vazgec={geri}
+              kaydet={(veri) => {
+                if (g.eski) denemeGuncelle(uid, g.eski, veri);
+                else denemeEkle(uid, veri);
+                if (g.ret) reddiKapat(uid, g.ret);
+                kapat();
+              }}
+            />
+          )}
+          {g.tur === 'aktar' && (
+            <Aktar
+              alan={alan}
+              mevcut={liste}
+              internetGerek={!cevrimici || onbellekten}
+              kaydet={(yeniler) => {
+                for (const v of yeniler) denemeEkle(uid, v);
+                setBilgi(`${yeniler.length} deneme eklendi.`);
+                kapat();
+              }}
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+const nokta = (d: Deneme, deger: number): Nokta => ({
+  id: d.id,
+  tarih: d.tarih,
+  ad: d.ad,
+  deger,
+  brans: bransMi(d.tur),
+});
+
+function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
+  const [sosyal, setSosyal] = useState(false);
+  return (
+    <section className="sutun" aria-label="Genel net">
+      <h2>Genel net</h2>
+      <div className="grafik-izgara">
+        {(['tyt', 'ayt'] as const).map((sinav) => {
+          const dersler = sinavDersleri(sinav, alan);
+          const denemeler = liste.filter((d) => d.tur === sinav);
+          if (denemeler.length === 0) return null;
+          const dahil = sinav === 'ayt' || sosyal;
+          const sosyalsiz = denemeler.filter((d) => dahil && dersler.some((x) => x.id === SOSYAL) && !d.sonuclar[SOSYAL]);
+          const kalan = denemeler.filter((d) => !sosyalsiz.includes(d));
+          const tamlar = kalan.filter((d) => tamMi(d.sonuclar, dersler, dahil));
+          const eksik = kalan.length - tamlar.length;
+          return (
+            <div key={sinav} className="kutu">
+              {sinav === 'tyt' && (
+                <div className="sekmeler">
+                  <button aria-pressed={!sosyal} onClick={() => setSosyal(false)}>
+                    Sosyal hariç
+                  </button>
+                  <button aria-pressed={sosyal} onClick={() => setSosyal(true)}>
+                    Sosyal dahil
+                  </button>
+                </div>
+              )}
+              {tamlar.length > 0 ? (
+                <CizgiGrafik
+                  baslik={`${sinavAdi(sinav, alan)} toplam net`}
+                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler, dahil)!))}
+                  yaz={netYaz}
+                />
+              ) : (
+                <p>{sinavAdi(sinav, alan)} toplam net</p>
+              )}
+              {sosyalsiz.length > 0 && (
+                <p className="soluk">Sosyal'i girilmemiş {sosyalsiz.length} deneme bu grafikte yok.</p>
+              )}
+              {eksik > 0 && (
+                <p className="soluk">Bütün dersleri girilmemiş {eksik} deneme bu grafikte yok; toplamı düşük görünürdü.</p>
+              )}
+            </div>
+          );
+        })}
+        <BransNeti liste={liste} alan={alan} />
+      </div>
+    </section>
+  );
+}
+
+function BransNeti({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
+  const [secili, setSecili] = useState<string | null>(null);
+  const gruplar = useMemo(() => {
+    const bulunan: { id: string; ad: string; noktalar: Nokta[] }[] = [];
+    for (const sinav of ['tyt', 'ayt'] as const) {
+      const dersler = sinavDersleri(sinav, alan);
+      const denemeler = liste.filter((d) => bransMi(d.tur) && sinavi(d.tur) === sinav);
+      for (const ders of hepsiSirayla(dersler)) {
+        const noktalar = denemeler
+          .filter((d) => bransDersleri(d.sonuclar, dersler).some((b) => b.id === ders.id))
+          .map((d) => nokta(d, net(dersSonucu(d.sonuclar, ders)!)));
+        if (noktalar.length > 0) {
+          bulunan.push({ id: `${sinav}-${ders.id}`, ad: `${sinavAdi(sinav, alan)} ${ders.ad}`, noktalar });
+        }
+      }
+    }
+    return bulunan;
+  }, [liste, alan]);
+
+  const grup = gruplar.find((x) => x.id === secili) ?? gruplar[0];
+  if (!grup) return null;
+  return (
+    <div className="kutu">
+      {gruplar.length > 1 && (
+        <label>
+          Branş denemesi
+          <select value={grup.id} onChange={(e) => setSecili(e.target.value)}>
+            {gruplar.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.ad}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <CizgiGrafik
+        baslik={`${grup.ad} branş neti`}
+        noktalar={grup.noktalar.map((n) => ({ ...n, brans: false }))}
+        yaz={netYaz}
+      />
+    </div>
+  );
+}
+
+function DersGrafikleri({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
+  const sinavlar = (['tyt', 'ayt'] as const).filter((s) => liste.some((d) => sinavi(d.tur) === s));
+  const [secili, setSecili] = useState<Sinav>('tyt');
+  const [oran, setOran] = useState(false);
+  const sinav = sinavlar.includes(secili) ? secili : sinavlar[0]!;
+
+  const grafikler = useMemo(
+    () =>
+      hepsiSirayla(sinavDersleri(sinav, alan)).flatMap((ders) => {
+        const noktalar = liste
+          .filter((d) => sinavi(d.tur) === sinav)
+          .flatMap((d) => {
+            const s = dersSonucu(d.sonuclar, ders);
+            return s ? [nokta(d, oran ? yuzde(s) : net(s))] : [];
+          });
+        return noktalar.length > 0 ? [{ id: ders.id, ad: ders.ad, noktalar }] : [];
+      }),
+    [liste, alan, sinav, oran],
+  );
+  const branslar = grafikler.some((x) => x.noktalar.some((n) => n.brans));
+
+  return (
+    <section className="sutun" aria-label="Ders grafikleri">
+      <h2>Ders ders</h2>
+      <div className="yanyana suzgec">
+        {sinavlar.length > 1 && (
+          <div className="sekmeler">
+            {sinavlar.map((s) => (
+              <button key={s} aria-pressed={s === sinav} onClick={() => setSecili(s)}>
+                {sinavAdi(s, alan)}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="sekmeler">
+          <button aria-pressed={!oran} onClick={() => setOran(false)}>
+            Net
+          </button>
+          <button aria-pressed={oran} onClick={() => setOran(true)}>
+            Yüzde
+          </button>
+        </div>
+      </div>
+      {branslar && (
+        <p className="aciklama soluk">
+          <span className="nokta-ornek" /> Tam deneme <span className="nokta-ornek brans" /> Branş denemesi
+        </p>
+      )}
+      <div className="grafik-izgara kucukler">
+        {grafikler.map((x) => (
+          <div key={x.id} className="kutu">
+            <CizgiGrafik kucuk baslik={x.ad} noktalar={x.noktalar} yaz={oran ? yuzdeYaz : netYaz} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DenemeListesi({ liste, alan, sec }: { liste: Deneme[]; alan: Alan; sec: (id: string) => void }) {
+  const sayilar = new Map<string, number>();
+  for (const d of liste) sayilar.set(denemeAnahtari(d), (sayilar.get(denemeAnahtari(d)) ?? 0) + 1);
+  return (
+    <section className="sutun" aria-label="Deneme listesi">
+      <h2>Denemeler</h2>
+      <ul className="deneme-listesi">
+        {[...liste].reverse().map((d) => {
+          const dersler = sinavDersleri(sinavi(d.tur), alan);
+          const toplam = toplamNet(d.sonuclar, dersler, true);
+          const sosyalsiz = toplamNet(d.sonuclar, dersler, false);
+          return (
+            <li key={d.id}>
+              <button onClick={() => sec(d.id)}>
+                <span>{d.ad}</span>
+                <span className="kayit-sure">{toplam === null ? '–' : netYaz(toplam)} net</span>
+                <span className="soluk">
+                  {tarihYaz(d.tarih)} · {turAdi(d.tur, alan)}
+                  {sayilar.get(denemeAnahtari(d))! > 1 && <b className="ikaz"> · aynısı var</b>}
+                </span>
+                <span className="soluk duzelt">
+                  {!bransMi(d.tur) && sosyalsiz !== null && sosyalsiz !== toplam && `Sosyal hariç ${netYaz(sosyalsiz)}`}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

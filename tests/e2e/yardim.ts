@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export const KOD = 'test-davet-kodu';
@@ -6,11 +7,20 @@ export const ADRES = '/yks-takip/';
 const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/documents';
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
-export async function davetKodunuKur() {
-  const y = await fetch(`${FS}/ayarlar/davet`, {
-    method: 'PATCH',
+/** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
+export async function davetKodunuKur({ denemesiz = false } = {}) {
+  const depodaki = readFileSync('firestore.rules', 'utf8');
+  let content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
+  if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
+  if (denemesiz) {
+    // Denemelerden önceki kural metni: bu yola hiç izin yok.
+    if (!content.includes('match /denemeler/')) throw new Error('Kural metninde denemeler yok');
+    content = content.replace('match /denemeler/', 'match /yok/');
+  }
+  const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
+    method: 'PUT',
     headers: SAHIP,
-    body: JSON.stringify({ fields: { kod: { stringValue: KOD } } }),
+    body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }),
   });
   if (!y.ok) throw new Error(await y.text());
 }
@@ -56,6 +66,16 @@ export async function baslat(p: Page, bolum: 'TYT' | 'AYT', ders: string) {
   await p.getByRole('button', { name: ders, exact: true }).click();
   await p.getByRole('button', { name: `${bolum} ${ders} · Başlat` }).click();
   await expect(p.getByRole('timer')).toBeVisible();
+}
+
+export const sekme = (p: Page, ad: 'Denemelerim' | 'Kronometre' | 'Haftalık Programım') =>
+  p.getByRole('navigation', { name: 'Sayfalar' }).getByRole('button', { name: ad }).click();
+
+/** Köşedeki simgeden çıkış penceresine kadar gider ve "Çık"a basar. */
+export async function cik(p: Page) {
+  await p.getByRole('button', { name: 'Ayarlar' }).click();
+  await p.getByRole('button', { name: 'Hesaptan çık' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
 }
 
 export const durdur = (p: Page) => p.getByRole('button', { name: 'Durdur' }).click();
