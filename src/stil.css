@@ -1,0 +1,406 @@
+:root {
+  --zemin: #121412;
+  --yuzey: #1b1e1b;
+  --yuzey-2: #272b27;
+  --cizgi: #333833;
+  --yazi: #eceeea;
+  --soluk: #a3aba3;
+  --vurgu: #f0b64a;
+  --vurgu-yazi: #1d1503;
+  --tehlike: #ff9b8a;
+  --iyi: #8fc79a;
+  color-scheme: dark;
+  font: 17px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--zemin);
+  color: var(--yazi);
+  min-height: 100dvh;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+h1 {
+  font-size: 1.15rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 48px;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--yuzey-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vurgu);
+  outline-offset: 2px;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--vurgu);
+  color: var(--vurgu);
+}
+
+.ana-dugme {
+  width: 100%;
+  min-height: 60px;
+  background: var(--vurgu);
+  color: var(--vurgu-yazi);
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.ana-dugme:disabled {
+  background: var(--yuzey-2);
+  color: var(--soluk);
+  opacity: 1;
+}
+
+.vurgulu {
+  background: var(--vurgu);
+  color: var(--vurgu-yazi);
+  font-weight: 650;
+}
+
+.yazi-dugme {
+  background: none;
+  color: var(--soluk);
+}
+
+.tehlike {
+  color: var(--tehlike);
+}
+
+.soluk {
+  color: var(--soluk);
+  font-size: 0.9rem;
+}
+
+.hata {
+  color: var(--tehlike);
+}
+
+.bilgi {
+  color: var(--iyi);
+}
+
+.kutu {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.1rem;
+  border-radius: 18px;
+  background: var(--yuzey);
+}
+
+.uyari {
+  border: 1px solid var(--vurgu);
+  gap: 0.6rem;
+}
+
+.orta {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  grid-template-columns: minmax(0, 24rem);
+  text-align: center;
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  text-align: left;
+}
+
+.form h1 {
+  font-size: 1.5rem;
+}
+
+.form .yazi-dugme {
+  overflow-wrap: anywhere;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+  color: var(--soluk);
+  font-size: 0.95rem;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  color: var(--soluk);
+  font-size: 0.95rem;
+}
+
+fieldset .soluk {
+  margin-top: 0.5rem;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 50px;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 12px;
+  background: var(--zemin);
+  color: var(--yazi);
+  font-size: 1.05rem;
+}
+
+.sayfa {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: calc(0.5rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+    calc(2rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+}
+
+header h1 {
+  white-space: nowrap;
+}
+
+header .yazi-dugme {
+  padding-inline: 0.5rem;
+  margin-right: -0.5rem;
+}
+
+.esitleme {
+  margin-left: auto;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  text-align: right;
+  color: var(--soluk);
+}
+
+.esitleme.tamam {
+  color: var(--iyi);
+}
+
+.esitleme.yok {
+  color: var(--vurgu);
+}
+
+.sutunlar {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.sutun {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 820px) {
+  .sutunlar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 2rem;
+  }
+}
+
+.kalan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.sinav {
+  display: flex;
+  flex-direction: column;
+}
+
+.sinav-ad {
+  font-weight: 650;
+  color: var(--soluk);
+}
+
+.sinav-gun {
+  font-size: 1.9rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.sekmeler {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 14px;
+  background: var(--zemin);
+}
+
+.sekmeler button {
+  min-height: 44px;
+  background: none;
+  color: var(--soluk);
+}
+
+.sekmeler button[aria-pressed='true'] {
+  background: var(--yuzey-2);
+  border-color: transparent;
+  color: var(--yazi);
+}
+
+.secenekler {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
+  gap: 0.5rem;
+}
+
+.secenekler.iki {
+  grid-template-columns: 1fr 1fr;
+}
+
+.secenekler button {
+  padding-inline: 0.3rem;
+  line-height: 1.2;
+}
+
+.calisan {
+  text-align: center;
+}
+
+.sayac {
+  font-size: clamp(3.4rem, 19vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--vurgu);
+  font-variant-numeric: tabular-nums;
+}
+
+.buyuk {
+  font-size: 1.9rem;
+  font-weight: 650;
+}
+
+.yanyana {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.yanyana > button {
+  flex: 1 1 auto;
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.liste h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--cizgi);
+  font-size: 0.95rem;
+  color: var(--soluk);
+}
+
+.liste li + li {
+  border-top: 1px solid var(--yuzey-2);
+}
+
+.liste li button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 1rem;
+  width: 100%;
+  padding: 0.7rem 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.kayit-sure,
+.duzelt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.kayit-sure {
+  font-weight: 650;
+}
+
+dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 18px;
+  background: var(--yuzey);
+  color: var(--yazi);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+}
