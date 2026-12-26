@@ -1,0 +1,113 @@
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+export const KOD = 'test-davet-kodu';
+export const PAROLA = 'gizli-parola-1';
+export const ADRES = '/yks-takip/';
+const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/documents';
+const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+
+export async function davetKodunuKur() {
+  const y = await fetch(`${FS}/ayarlar/davet`, {
+    method: 'PATCH',
+    headers: SAHIP,
+    body: JSON.stringify({ fields: { kod: { stringValue: KOD } } }),
+  });
+  if (!y.ok) throw new Error(await y.text());
+}
+
+let sira = 0;
+export const yeniEposta = () => `ogrenci-${Date.now()}-${process.pid}-${sira++}@ornek.test`;
+
+/** Yeni bir cihaz: ayrı depolama, ayrı oturum. */
+export async function cihaz(browser: Browser): Promise<{ baglam: BrowserContext; sayfa: Page }> {
+  const baglam = await browser.newContext();
+  const sayfa = await baglam.newPage();
+  return { baglam, sayfa };
+}
+
+export async function hesapAc(p: Page, eposta: string) {
+  await p.goto(ADRES);
+  await p.getByRole('button', { name: 'Yeni hesap' }).click();
+  await p.getByLabel('E-posta').fill(eposta);
+  await p.getByLabel('Parola').fill(PAROLA);
+  await p.getByRole('button', { name: 'Hesap aç' }).click();
+  await expect(p.getByRole('heading', { name: 'Son bir adım' })).toBeVisible();
+}
+
+export async function uyeOl(p: Page, eposta: string, alan = 'Sayısal') {
+  await hesapAc(p, eposta);
+  await p.getByRole('button', { name: alan }).click();
+  await p.getByLabel('Davet kodu').fill(KOD);
+  await p.getByRole('button', { name: 'Başla' }).click();
+  await expect(p.getByRole('heading', { name: 'Ne çalışacaksın?' })).toBeVisible();
+}
+
+export async function girisYap(p: Page, eposta: string) {
+  await p.goto(ADRES);
+  await p.getByLabel('E-posta').fill(eposta);
+  await p.getByLabel('Parola').fill(PAROLA);
+  await p.getByRole('button', { name: 'Giriş yap' }).click();
+  await expect(p.getByRole('heading', { name: 'YKS Takip' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Kayıtlar' })).toBeVisible();
+}
+
+export async function baslat(p: Page, bolum: 'TYT' | 'AYT', ders: string) {
+  await p.getByRole('button', { name: bolum, exact: true }).click();
+  await p.getByRole('button', { name: ders, exact: true }).click();
+  await p.getByRole('button', { name: `${bolum} ${ders} · Başlat` }).click();
+  await expect(p.getByRole('timer')).toBeVisible();
+}
+
+export const durdur = (p: Page) => p.getByRole('button', { name: 'Durdur' }).click();
+export const esitlendi = (p: Page) => expect(p.getByText('Eşitlendi', { exact: true })).toBeVisible({ timeout: 25_000 });
+export const satirlar = (p: Page) => p.locator('.liste li');
+
+/** Service worker siteyi önbelleğe alana kadar bekler. */
+export async function cevrimdisiHazir(p: Page) {
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50));
+  });
+}
+
+/** Uygulamayı kapatıp yeniden açar. */
+export async function kapatAc(p: Page, arada: () => Promise<void> = async () => {}): Promise<Page> {
+  const baglam = p.context();
+  await p.close();
+  await arada();
+  const yeni = await baglam.newPage();
+  await yeni.goto(ADRES);
+  return yeni;
+}
+
+/** Sunucuya doğrudan bitmiş kayıtlar yazar. */
+export async function kayitlariEkle(eposta: string, kayitlar: { ders: string; basla: number; dk: number }[]) {
+  const y = await fetch(
+    'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=test',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: eposta, password: PAROLA, returnSecureToken: true }),
+    },
+  );
+  const { localId } = (await y.json()) as { localId: string };
+  await Promise.all(
+    kayitlar.map(async (k, i) => {
+      const s = await fetch(`${FS}/kullanicilar/${localId}/oturumlar?documentId=k${i}`, {
+        method: 'POST',
+        headers: SAHIP,
+        body: JSON.stringify({
+          fields: {
+            dersId: { stringValue: k.ders },
+            baslangic: { timestampValue: new Date(k.basla).toISOString() },
+            bitis: { timestampValue: new Date(k.basla + k.dk * 60_000).toISOString() },
+            durum: { stringValue: 'tamam' },
+            surum: { stringValue: `k${i}` },
+            onceki: { stringValue: '' },
+          },
+        }),
+      });
+      if (!s.ok) throw new Error(await s.text());
+    }),
+  );
+}

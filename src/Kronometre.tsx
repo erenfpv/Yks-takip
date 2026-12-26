@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { bolumler, dersAdi, type Alan } from './dersler';
+import { Duzenle } from './Duzenle';
+import { useSimdi } from './kancalar';
+import { baslat, durdur, onayla } from './oturumlar';
+import {
+  ONAY_SINIRI,
+  gunAdi,
+  oldugugibiOnaylanir,
+  saatYaz,
+  sayacYaz,
+  sureYaz,
+  type Oturum,
+} from './sure';
+
+export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
+  const liste = bolumler(alan);
+  const [bolumNo, setBolumNo] = useState(0);
+  const [dersId, setDersId] = useState<string | null>(null);
+  // Çift dokunuş iki kronometre başlatmasın. Kronometre görününce bu parça ekrandan kalkar.
+  const [basladi, setBasladi] = useState(false);
+  const bolum = liste[bolumNo]!;
+
+  return (
+    <div className="kutu">
+      <h2>Ne çalışacaksın?</h2>
+      <div className="sekmeler">
+        {liste.map((b, i) => (
+          <button key={b.ad} aria-pressed={i === bolumNo} onClick={() => setBolumNo(i)}>
+            {b.ad}
+          </button>
+        ))}
+      </div>
+      <div className="secenekler">
+        {bolum.dersler.map((d) => (
+          <button key={d.id} aria-pressed={d.id === dersId} onClick={() => setDersId(d.id)}>
+            {d.ad}
+          </button>
+        ))}
+      </div>
+      <button
+        className="ana-dugme"
+        disabled={!dersId || basladi}
+        onClick={() => {
+          if (!dersId) return;
+          setBasladi(true);
+          baslat(uid, dersId);
+        }}
+      >
+        {dersId ? `${dersAdi(dersId)} · Başlat` : 'Önce ders seç'}
+      </button>
+    </div>
+  );
+}
+
+export function Calisan({ uid, oturum }: { uid: string; oturum: Oturum }) {
+  const simdi = useSimdi(1000);
+  const [durduruldu, setDurduruldu] = useState(false);
+  const gecen = simdi - oturum.baslangic;
+
+  return (
+    <div className="kutu calisan">
+      <h2>{dersAdi(oturum.dersId)}</h2>
+      <div className="sayac" role="timer">
+        {sayacYaz(gecen)}
+      </div>
+      <p className="soluk">
+        Başlangıç: {gunAdi(oturum.baslangic, simdi)} {saatYaz(oturum.baslangic)}
+        {gecen > ONAY_SINIRI && '. 3 saati geçti; durdurunca süreyi sana soracağım.'}
+      </p>
+      <button
+        className="ana-dugme"
+        disabled={durduruldu}
+        onClick={() => {
+          setDurduruldu(true);
+          durdur(uid, oturum);
+        }}
+      >
+        Durdur
+      </button>
+    </div>
+  );
+}
+
+export function OnayKarti({
+  uid,
+  alan,
+  oturum: o,
+  simdi,
+}: {
+  uid: string;
+  alan: Alan;
+  oturum: Oturum;
+  simdi: number;
+}) {
+  const [duzenle, setDuzenle] = useState(false);
+  const [onaylandi, setOnaylandi] = useState(false);
+  const bitis = o.bitis!;
+  const uygun = oldugugibiOnaylanir(o.baslangic, bitis);
+
+  return (
+    <div className="kutu uyari">
+      <h2>Bu süre doğru mu?</h2>
+      <p>
+        {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)} – {saatYaz(bitis)}
+      </p>
+      {bitis >= o.baslangic && <p className="buyuk">{sureYaz(bitis - o.baslangic)}</p>}
+      <p className="soluk">
+        {uygun
+          ? '3 saati geçti. Onaylayana kadar listeye eklenmez.'
+          : bitis < o.baslangic
+            ? 'Cihazlarının saati farklı olduğu için süre hesaplanamadı. Ne kadar çalıştığını yaz.'
+            : '24 saati geçti. Ne kadar çalıştığını yaz.'}
+      </p>
+      <div className="yanyana">
+        {uygun && (
+          <button
+            className="vurgulu"
+            disabled={onaylandi}
+            onClick={() => {
+              setOnaylandi(true);
+              onayla(uid, o);
+            }}
+          >
+            Evet, doğru
+          </button>
+        )}
+        <button onClick={() => setDuzenle(true)}>{uygun ? 'Düzelt ya da sil' : 'Süreyi yaz ya da sil'}</button>
+      </div>
+      {duzenle && <Duzenle uid={uid} alan={alan} oturum={o} kapat={() => setDuzenle(false)} />}
+    </div>
+  );
+}

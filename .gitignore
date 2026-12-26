@@ -1,0 +1,10 @@
+node_modules/
+.e2e-site/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+.claude/settings.local.json

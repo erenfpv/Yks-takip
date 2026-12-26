@@ -1,0 +1,64 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Giriş yapan kişi, bu kaydın sahibi mi?
+    function kendisi(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Davet koduyla üyeliğini tamamlamış mı?
+    function uye(uid) {
+      return kendisi(uid)
+        && exists(/databases/$(database)/documents/kullanicilar/$(uid));
+    }
+
+    function davetKoduDogru(kod) {
+      return kod is string
+        && kod.size() >= 8
+        && kod == get(/databases/$(database)/documents/ayarlar/davet).data.kod;
+    }
+
+    function oturumGecerli(o) {
+      return o.keys().hasOnly(['dersId', 'baslangic', 'bitis', 'durum', 'surum', 'onceki'])
+        && o.keys().hasAll(['dersId', 'baslangic', 'bitis', 'durum', 'surum', 'onceki'])
+        && o.dersId is string && o.dersId.size() > 0 && o.dersId.size() <= 40
+        && o.baslangic is timestamp
+        && o.surum is string && o.surum.size() > 0 && o.surum.size() <= 64
+        && o.onceki is string && o.onceki.size() <= 64
+        && (
+          (o.durum == 'acik' && o.bitis == null)
+          || (o.durum == 'onay' && o.bitis is timestamp)
+          || (o.durum == 'tamam' && o.bitis is timestamp && o.bitis >= o.baslangic)
+        );
+    }
+
+    // Davet kodu: yalnızca Firebase ekranından görülür ve değiştirilir.
+    match /ayarlar/{belge} {
+      allow read, write: if false;
+    }
+
+    match /kullanicilar/{uid} {
+      allow get: if kendisi(uid);
+      allow create: if kendisi(uid)
+        && request.resource.data.keys().hasOnly(['alan', 'davetKodu', 'olusturma'])
+        && request.resource.data.alan in ['sayisal', 'esit-agirlik', 'sozel', 'dil']
+        && request.resource.data.olusturma == request.time
+        && davetKoduDogru(request.resource.data.davetKodu);
+
+      match /oturumlar/{oturumId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && oturumGecerli(request.resource.data)
+          && request.resource.data.onceki == '';
+        // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir.
+        allow update: if uye(uid)
+          && oturumGecerli(request.resource.data)
+          && request.resource.data.onceki == resource.data.surum
+          && request.resource.data.surum != resource.data.surum;
+        allow delete: if uye(uid);
+      }
+    }
+  }
+}
