@@ -10,7 +10,8 @@ YKS'ye hazırlanan öğrenci dersini seçer, kronometreyi başlatır, durdurur. 
 ### Kayıt ve giriş
 - E-posta ve parola ile hesap açılır, girilir, çıkılır. Parola unutulursa e-postayla yenileme bağlantısı istenir.
 - Hesap açıldıktan sonra **alan** (sayısal, eşit ağırlık, sözel, dil) ve **davet kodu** sorulur. Kod doğru değilse uygulama kullanılamaz, veri yazılamaz.
-- Davet kodunu uygulama sahibi Firebase'de belirler. Kod depoya, siteye ya da bu dosyaya yazılmaz.
+- Davet kodunu uygulama sahibi Firebase'de, kural metninin başındaki tek satıra yazar. Kod en az 8 karakterdir; depoya, siteye ya da bu dosyaya yazılmaz.
+- Kod girilirken büyük/küçük harf ve baştaki, sondaki boşluk fark etmez.
 - Kod değişirse eski üyeler etkilenmez.
 - Alan sonradan uygulamadan değiştirilemez; ekranda bu açıkça yazar.
 - Herkes yalnızca kendi kayıtlarını okur ve yazar. Bunu sunucudaki kurallar (`firestore.rules`) zorlar.
@@ -70,7 +71,6 @@ Pomodoro, duraklatma, elle kayıt ekleme, konu ve soru sayısı, grafik, hedef, 
 
 ### Veri
 ```
-ayarlar/davet                     { kod: metin, en az 8 karakter }   istemci okuyamaz, yazamaz
 kullanicilar/{uid}                { alan, davetKodu, olusturma }     bir kez oluşturulur
 kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, onceki }
 ```
@@ -82,7 +82,7 @@ kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, once
 - Kural `bitis >= baslangic` koşulunu yalnızca `tamam` için arar; saati yanlış cihazın `onay` kaydı reddedilmez.
 - Gönderilmeyi bekleyen her değişiklik cihazda ayrıca bir günlüğe (localStorage) yazılır, sunucu onaylayınca silinir. Uygulama yeniden açılınca günlükte kalanlar sunucudaki kayıtla karşılaştırılır, tutmayan kullanıcıya gösterilir. Açıkken gelen ret de aynı yoldan denetlenir.
 - Ekran yalnızca Firestore dinleyicisinden beslenir: kronometre ekranda göründüyse kayıt cihaza yazılmıştır.
-- Profil oluşturma çevrimiçi işlemle (transaction) yapılır; davet kodunu sunucu kuralı denetler.
+- Profil oluşturma çevrimiçi işlemle (transaction) yapılır; davet kodunu sunucu kuralı denetler. Kod, Firebase'e yapıştırılan kural metnindeki `davetKodu()` işlevindedir; istemci okuyamaz. Depodaki metinde yer tutucu (`KODUN`) durur, kural onu kod olarak kabul etmez.
 - Kurallar cihaz saatine bakmaz: saati yanlış bir cihazın bekleyen kaydı reddedilip kaybolmasın.
 
 ### Bilinen sınır

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export const KOD = 'test-davet-kodu';
@@ -6,11 +7,15 @@ export const ADRES = '/yks-takip/';
 const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/documents';
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
+/** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
 export async function davetKodunuKur() {
-  const y = await fetch(`${FS}/ayarlar/davet`, {
-    method: 'PATCH',
+  const depodaki = readFileSync('firestore.rules', 'utf8');
+  const content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
+  if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
+  const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
+    method: 'PUT',
     headers: SAHIP,
-    body: JSON.stringify({ fields: { kod: { stringValue: KOD } } }),
+    body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }),
   });
   if (!y.ok) throw new Error(await y.text());
 }

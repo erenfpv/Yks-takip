@@ -1,6 +1,14 @@
 rules_version = '2';
 
 service cloud.firestore {
+
+  // DAVET KODU: Yalnızca KODUN yazan yeri değiştir, iki yanındaki tırnaklar kalsın.
+  // En az 8 karakter; küçük İngilizce harf ve rakam kullan.
+  // Bu metni Firebase'e her yapıştırdığında kodunu yeniden yaz.
+  function davetKodu() {
+    return 'KODUN';
+  }
+
   match /databases/{database}/documents {
 
     // Giriş yapan kişi, bu kaydın sahibi mi?
@@ -16,8 +24,8 @@ service cloud.firestore {
 
     function davetKoduDogru(kod) {
       return kod is string
-        && kod.size() >= 8
-        && kod == get(/databases/$(database)/documents/ayarlar/davet).data.kod;
+        && davetKodu().trim().size() >= 8
+        && kod.trim().lower() == davetKodu().trim().lower();
     }
 
     function oturumGecerli(o) {
@@ -33,11 +41,6 @@ service cloud.firestore {
           || (o.durum == 'siliniyor' && (o.bitis == null || o.bitis is timestamp))
           || (o.durum == 'tamam' && o.bitis is timestamp && o.bitis >= o.baslangic)
         );
-    }
-
-    // Davet kodu: yalnızca Firebase ekranından görülür ve değiştirilir.
-    match /ayarlar/{belge} {
-      allow read, write: if false;
     }
 
     match /kullanicilar/{uid} {
