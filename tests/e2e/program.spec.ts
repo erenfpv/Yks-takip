@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  baslat,
   cevrimdisiHazir,
   cihaz,
   davetKodunuKur,
+  durdur,
   esitlendi,
   girisYap,
   kapatAc,
@@ -203,6 +205,34 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await expect(satir(page, 'Örnek test')).toContainText('15 dk çalışıldı · 2 soru çözüldü');
   await esitlendi(page);
   await expect(page.locator('.uyari')).toHaveCount(0);
+});
+
+test('Kronometre sekmesinden başlatılan çalışma programa yazılmaz; kayıt listesi ortaktır', async ({ page }) => {
+  await programliAc(page);
+  // Programdaki görevle aynı ders, ama görevin kendi düğmesinden başlatılmıyor.
+  await sekme(page, 'Kronometre');
+  await baslat(page, 'TYT', 'Matematik');
+  await saat(page, PAZARTESI + 30 * DK);
+  await durdur(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(satirlar(page)).toHaveCount(1);
+  await expect(satirlar(page).first()).toContainText('30 dk');
+  await sekme(page, 'Haftalık Programım');
+  await expect(satir(page, 'Örnek test')).toBeVisible();
+  await expect(page.locator('.gorev-emek')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Örnek test: Başlat' }).click();
+  await expect(satir(page, 'Örnek test').getByRole('timer')).toBeVisible();
+  await saat(page, PAZARTESI + 50 * DK);
+  await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
+  await page.getByRole('button', { name: 'Soru çözmedim' }).click();
+  await expect(gunluk(page).locator('.gorev-emek')).toHaveText(['20 dk çalışıldı']);
+
+  // İki çalışma da aynı kayıt listesinde ve günün toplamındadır.
+  await sekme(page, 'Kronometre');
+  await expect(satirlar(page)).toHaveCount(2);
+  await expect(page.locator('.liste h3').first()).toContainText('50 dk');
+  await esitlendi(page);
 });
 
 test('kronometre kaydının silinmesi kabul edilmezse görevin elle düzeltmesi de olduğu gibi kalır', async ({ page, browser }) => {

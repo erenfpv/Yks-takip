@@ -125,6 +125,7 @@ Sayfanın üstünde "Günlük Hedeflerim", altında "Haftalık Program" vardır.
 **Günlük Hedeflerim**
 - Bugünün görevleri öncelik sırasıyla, kutusu işaretlenebilir. "Yetişirse" olanlar altta ayrı, okulda yapılacaklar "Okulda" başlığındadır.
 - Görevin yanında başlat düğmesi: var olan kronometre o görev için çalışır, durunca dakikayı göreve kendisi yazar ve çözülen soru sayısını sorar. İkinci kez çalışılırsa üstüne eklenir.
+- Kronometreden görevin dakikasına yalnızca görevin kendi başlat düğmesiyle yapılan çalışma yazılır. Kronometre sekmesinden başlatılan çalışma, dersi aynı olsa da hiçbir görevin dakikasına yazılmaz. Kayıt listesi ortaktır: ikisi de Kronometre sekmesindeki kayıtlarda ve gün toplamında görünür (kullanıcının kararı).
 - Dakika ve soru elle düzeltilebilir. Programda olmayan iş "Ekstra" olarak eklenebilir. Yapılmayan iş tek dokunuşla yarına taşınabilir.
 - İki haftada birden olan Cumartesi'de saat 12.00'ye kadar biten haftanın, sonra yeni haftanın görevleri görünür (kullanıcının kararı).
 - Görevin dakikası, göreve bağlı kronometre kayıtlarının toplamıdır; kronometre kaydı düzeltilir ya da silinirse görevin dakikası da değişir. Elle düzeltme toplamı değiştirir, sonraki çalışma onun üstüne eklenir. Çalışma, görevin yazılı olduğu güne değil yapıldığı güne sayılır (kullanıcının kararı): kronometre başladığı güne, elle eklenen dakika ve soru yazıldığı güne girer. Bugün o haftanın içinde değilse görevin kendi gününe girer; hangi güne yazılacağı pencerede görünür. 3 saati geçen kayıt, onaylanınca göreve yazılır.
