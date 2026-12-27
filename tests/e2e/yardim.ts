@@ -8,7 +8,7 @@ const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/docum
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
 /** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
-export async function davetKodunuKur({ denemesiz = false } = {}) {
+export async function davetKodunuKur({ denemesiz = false, programsiz = false } = {}) {
   const depodaki = readFileSync('firestore.rules', 'utf8');
   let content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
   if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
@@ -16,6 +16,17 @@ export async function davetKodunuKur({ denemesiz = false } = {}) {
     // Denemelerden önceki kural metni: bu yola hiç izin yok.
     if (!content.includes('match /denemeler/')) throw new Error('Kural metninde denemeler yok');
     content = content.replace('match /denemeler/', 'match /yok/');
+  }
+  if (programsiz) {
+    // Haftalık programdan önceki kural metni: bu yollara ve göreve bağlı kronometre kaydına izin yok.
+    for (const [yeni, eski] of [
+      ['match /haftalar/', 'match /yok1/'],
+      ['match /ilerleme/', 'match /yok2/'],
+      [", 'gorev', 'soru']", ']'],
+    ] as const) {
+      if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
+      content = content.replace(yeni, eski);
+    }
   }
   const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
     method: 'PUT',

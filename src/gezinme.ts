@@ -3,28 +3,34 @@ import type { Deneme, DenemeVerisi } from './deneme';
 
 export type Sekme = 'denemeler' | 'kronometre' | 'program';
 
-/** Denemelerim sekmesinde listenin üstüne açılan sayfa. */
+/** Bir sekmenin üstüne açılan sayfa. */
 export type Gorunum =
-  | { tur: 'deneme'; id: string }
+  | { sekme: 'denemeler'; tur: 'deneme'; id: string }
   /** `ilk`: formun açılacağı sayılar. `ret`: kaydedilince kapanacak uyarı. */
-  | { tur: 'form'; eski: Deneme | null; ilk: DenemeVerisi | null; ret: string | null }
-  | { tur: 'aktar' };
+  | { sekme: 'denemeler'; tur: 'form'; eski: Deneme | null; ilk: DenemeVerisi | null; ret: string | null }
+  | { sekme: 'denemeler'; tur: 'aktar' }
+  /** Program yazısı. `temel`: haftanın kutu ilk açıldığındaki yazısı; yeni haftada yoktur. */
+  | { sekme: 'program'; tur: 'yazi'; hafta: string | null; metin: string; temel: string | null; ret: string | null };
 
 const derinlikOku = (durum: unknown): number => (durum as { derinlik?: number } | null)?.derinlik ?? 0;
+
+/** Sekmenin en üstteki sayfasının yığındaki yeri; yoksa -1. */
+const ustteki = (yigin: Gorunum[], sekme: Sekme): number => yigin.map((g): Sekme => g.sekme).lastIndexOf(sekme);
 
 /**
  * Açılan her sayfa tarayıcı geçmişine bir adım ekler: telefonun geri hareketi
  * uygulamadan çıkmaz, bir önceki sayfaya döner. Sekme değişimi geçmişe yazılmaz.
+ * Her sekmenin kendi sayfası vardır; birini kapatmak öbür sekmedeki yarım yazıya dokunmaz.
  */
 export function useGezinme() {
   const [sekme, setSekme] = useState<Sekme>('kronometre');
   const [yigin, setYigin] = useState<Gorunum[]>([]);
   const [silmeSorusu, setSilmeSorusu] = useState(false);
-  const kirli = useRef(false);
+  const kirli = useRef(new Set<Sekme>());
   const zorla = useRef(false);
   const konumlar = useRef(new Map<string, number>());
 
-  const yer = `${sekme}:${yigin.length}`;
+  const yer = `${sekme}:${yigin.filter((g) => g.sekme === sekme).length}`;
   const yerRef = useRef(yer);
   const konumuSakla = () => konumlar.current.set(yerRef.current, window.scrollY);
 
@@ -48,20 +54,26 @@ export function useGezinme() {
         return;
       }
       if (hedef === yigin.length) return;
+      // Geçmiş, açık kalan sayfa sayısına yeniden eşitlenir.
+      const adimlariKoy = (uzunluk: number) => {
+        for (let i = hedef + 1; i <= uzunluk; i++) history.pushState({ derinlik: i }, '');
+      };
+      const no = ustteki(yigin, sekme);
       const pencere = document.querySelector('dialog[open]');
-      if (!zorla.current && (pencere || sekme !== 'denemeler' || kirli.current)) {
-        history.pushState({ derinlik: yigin.length }, '');
+      if (!zorla.current && (pencere || no < 0 || kirli.current.has(sekme))) {
+        adimlariKoy(yigin.length);
         if (pencere) pencere.dispatchEvent(new Event('cancel', { cancelable: true }));
-        else if (sekme !== 'denemeler') {
+        else if (no < 0) {
           // Yarım kalan form gizli sekmede olabilir; görünmeden kapatılmaz.
           konumuSakla();
-          setSekme('denemeler');
+          setSekme(yigin.at(-1)!.sekme);
         } else setSilmeSorusu(true);
         return;
       }
       zorla.current = false;
       setSilmeSorusu(false);
-      setYigin(yigin.slice(0, hedef));
+      adimlariKoy(yigin.length - 1);
+      setYigin(yigin.filter((_, i) => i !== no));
     }
     window.addEventListener('popstate', geriGeldi);
     return () => window.removeEventListener('popstate', geriGeldi);
@@ -73,11 +85,14 @@ export function useGezinme() {
       konumuSakla();
       setSekme(s);
     },
-    /** En üstteki sayfa; yoksa liste görünür. */
-    gorunum: yigin.at(-1) ?? null,
+    /** Sekmenin en üstteki sayfası; yoksa sekmenin kendisi görünür. */
+    gorunum<S extends Gorunum['sekme']>(s: S): Extract<Gorunum, { sekme: S }> | null {
+      return (yigin[ustteki(yigin, s)] as Extract<Gorunum, { sekme: S }> | undefined) ?? null;
+    },
+    /** Bulunulan sekmede sayfa açar. */
     ac(g: Gorunum) {
       konumuSakla();
-      konumlar.current.delete(`${sekme}:${yigin.length + 1}`);
+      konumlar.current.delete(`${sekme}:${yigin.filter((x) => x.sekme === sekme).length + 1}`);
       history.pushState({ derinlik: yigin.length + 1 }, '');
       setYigin([...yigin, g]);
     },
@@ -88,10 +103,12 @@ export function useGezinme() {
       zorla.current = true;
       history.back();
     },
-    kirliBildir: useCallback((k: boolean) => {
-      kirli.current = k;
+    kirliBildir: useCallback((s: Sekme, k: boolean) => {
+      if (k) kirli.current.add(s);
+      else kirli.current.delete(s);
     }, []),
-    yarimForm: () => kirli.current,
+    /** Kaydedilmemiş yazısı olan sekmeler. */
+    yarimlar: () => [...kirli.current],
     silmeSorusu,
     soruyuKapat: () => setSilmeSorusu(false),
   };

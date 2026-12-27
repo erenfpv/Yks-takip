@@ -53,14 +53,45 @@ export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
   );
 }
 
-export function Calisan({ uid, oturum }: { uid: string; oturum: Oturum }) {
-  const simdi = useSimdi(1000);
+/** Göreve bağlı kayıt kesinleşince çözülen soru sorulsun diye bildirilir. */
+type Tamamlandi = (o: Oturum) => void;
+
+export function DurdurDugmesi({ uid, oturum, tamamlandi }: { uid: string; oturum: Oturum; tamamlandi: Tamamlandi }) {
   const [durduruldu, setDurduruldu] = useState(false);
+  return (
+    <button
+      className="ana-dugme"
+      disabled={durduruldu}
+      onClick={() => {
+        setDurduruldu(true);
+        const { yeni, sonuc } = durdur(uid, oturum);
+        if (yeni.durum === 'tamam') tamamlandi(yeni);
+        void sonuc.then((oldu) => oldu || setDurduruldu(false));
+      }}
+    >
+      Durdur
+    </button>
+  );
+}
+
+export function Calisan({
+  uid,
+  oturum,
+  gorevAdi,
+  tamamlandi,
+}: {
+  uid: string;
+  oturum: Oturum;
+  gorevAdi: string | null;
+  tamamlandi: Tamamlandi;
+}) {
+  const simdi = useSimdi(1000);
   const gecen = simdi - oturum.baslangic;
 
   return (
     <div className="kutu calisan">
       <h2>{dersAdi(oturum.dersId)}</h2>
+      {gorevAdi && <p>{gorevAdi}</p>}
       <div className="sayac" role="timer">
         {sayacYaz(gecen)}
       </div>
@@ -68,16 +99,7 @@ export function Calisan({ uid, oturum }: { uid: string; oturum: Oturum }) {
         Başlangıç: {gunAdi(oturum.baslangic, simdi)} {saatYaz(oturum.baslangic)}
         {gecen > ONAY_SINIRI && '. 3 saati geçti; durdurunca süreyi sana soracağım.'}
       </p>
-      <button
-        className="ana-dugme"
-        disabled={durduruldu}
-        onClick={() => {
-          setDurduruldu(true);
-          void durdur(uid, oturum).then((oldu) => oldu || setDurduruldu(false));
-        }}
-      >
-        Durdur
-      </button>
+      <DurdurDugmesi uid={uid} oturum={oturum} tamamlandi={tamamlandi} />
     </div>
   );
 }
@@ -87,11 +109,13 @@ export function OnayKarti({
   alan,
   oturum: o,
   simdi,
+  tamamlandi,
 }: {
   uid: string;
   alan: Alan;
   oturum: Oturum;
   simdi: number;
+  tamamlandi: Tamamlandi;
 }) {
   const [duzenle, setDuzenle] = useState(false);
   const [onaylandi, setOnaylandi] = useState(false);
@@ -119,7 +143,9 @@ export function OnayKarti({
             disabled={onaylandi}
             onClick={() => {
               setOnaylandi(true);
-              void onayla(uid, o).then((oldu) => oldu || setOnaylandi(false));
+              const { yeni, sonuc } = onayla(uid, o);
+              tamamlandi(yeni);
+              void sonuc.then((oldu) => oldu || setOnaylandi(false));
             }}
           >
             Evet, doğru
@@ -127,7 +153,9 @@ export function OnayKarti({
         )}
         <button onClick={() => setDuzenle(true)}>{uygun ? 'Düzelt ya da sil' : 'Süreyi yaz ya da sil'}</button>
       </div>
-      {duzenle && <Duzenle uid={uid} alan={alan} oturum={o} kapat={() => setDuzenle(false)} />}
+      {duzenle && (
+        <Duzenle uid={uid} alan={alan} oturum={o} tamamlandi={tamamlandi} kapat={() => setDuzenle(false)} />
+      )}
     </div>
   );
 }

@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest';
 import type { Deneme } from '../../src/deneme';
-import { bekleyeneEkle, kabulEdildi, kayitOf, oku, reddet, reddiKapat, type Girdi } from '../../src/gunluk';
+import {
+  bekleyeneEkle,
+  ilerlemeleriUnut,
+  kabulEdildi,
+  kabulEdilmeyenler,
+  kabulYaz,
+  kayitOf,
+  oku,
+  reddet,
+  reddiKapat,
+  type Girdi,
+  type ProgramGirdisi,
+} from '../../src/gunluk';
+import type { Ilerleme } from '../../src/program';
 import type { Oturum } from '../../src/sure';
 
 const o: Oturum = { id: 'x', dersId: 'tyt-fizik', baslangic: 1, bitis: 2, durum: 'tamam', surum: 'B', onceki: 'A' };
@@ -59,4 +72,83 @@ it('diske yazılamıyorsa günlük bellekte birikir', () => {
   bekleyeneEkle('u3', yaz);
   bekleyeneEkle('u3', { tur: 'yaz', deneme: deneme('F') });
   expect(oku('bekleyen', 'u3')).toHaveLength(2);
+});
+
+const program = (surum: string, onceki: string): ProgramGirdisi => ({
+  tur: 'yaz',
+  program: { id: 'h', baslangic: '2027-01-02', bitis: '2027-01-09', surum, onceki },
+  metin: 'yazı',
+  temel: null,
+  aciklama: null,
+});
+const ilerleme = (id: string, surum: string, onceki: string): Girdi => ({
+  tur: 'yaz',
+  ilerleme: {
+    ...{ id, hafta: 'h', tur: 'gorev', gun: '2027-01-04', sira: 1, ders: 'Fizik', ad: 'Örnek', yer: 'ev', tahmini: 45 },
+    ...{ hedefSoru: null, not: '', yapildi: true, yapildigiGun: '2027-01-04', elle: {}, durum: 'tamam', surum, onceki },
+  } as Ilerleme,
+  dk: 0,
+  soru: 0,
+});
+
+it('iki cihaz aynı haftayı ya da aynı görevin işaretini açarsa ikincisi kabul edilmiş sayılmaz', () => {
+  for (const g of [program('B', ''), ilerleme('g', 'B', '')]) {
+    expect(kabulEdildi(g, { surum: 'A', onceki: '' })).toBe(false);
+    expect(kabulEdildi(g, { surum: 'B', onceki: '' })).toBe(true);
+    expect(kabulEdildi(g, { surum: 'C', onceki: 'B' })).toBe(true);
+    expect(kabulEdildi(g, null)).toBe(false);
+  }
+});
+
+it('kaydedilemeyen program yazısı ve görev emeği, sonraki retle silinmez', () => {
+  reddet('u4', program('B', 'A'));
+  reddet('u4', program('C', 'A'));
+  reddet('u4', ilerleme('g', 'D', 'A'));
+  reddet('u4', ilerleme('g', 'E', 'A'));
+  expect(kalan('u4')).toEqual(['B', 'C', 'D', 'E']);
+});
+
+it('bilerek kaldırılan görevin bekleyen işareti unutulur, öbürleri kalır', () => {
+  bekleyeneEkle('u5', ilerleme('g1', 'A', ''));
+  bekleyeneEkle('u5', ilerleme('g2', 'B', ''));
+  bekleyeneEkle('u5', yaz);
+  ilerlemeleriUnut('u5', ['g1']);
+  expect(oku('bekleyen', 'u5').map((g) => kayitOf(g).id)).toEqual(['g2', 'x']);
+});
+
+const kalanSurumler = (liste: ProgramGirdisi[], sunucu: { surum: string; onceki: string } | null) =>
+  kabulEdilmeyenler(liste, (g) => kabulEdildi(g, sunucu)).map((g) => g.program.surum);
+
+it('art arda değişen programda kabul edilmeyen her yazı ayrı ayrı bulunur', () => {
+  const liste = [program('B', 'A'), program('C', 'B'), program('D', 'C')];
+  // Tablet önce davranmış: hiçbiri geçmemiştir.
+  expect(kalanSurumler(liste, { surum: 'Z', onceki: 'A' })).toEqual(['B', 'C', 'D']);
+  expect(kalanSurumler(liste, null)).toEqual(['B', 'C', 'D']);
+  // Sonuncusu geçtiyse dayandığı öncekiler de geçmiştir.
+  expect(kalanSurumler(liste, { surum: 'D', onceki: 'C' })).toEqual([]);
+  expect(kalanSurumler(liste, { surum: 'Y', onceki: 'D' })).toEqual([]);
+  expect(kalanSurumler(liste, { surum: 'B', onceki: 'A' })).toEqual(['C', 'D']);
+  // Retten sonra yeniden kaydedilen yazı geçti diye reddedilen unutulmaz.
+  expect(kalanSurumler([program('B', 'A'), program('E', 'Z')], { surum: 'E', onceki: 'Z' })).toEqual(['B']);
+});
+
+it('kabul edilen değişiklik, dayandığı öncekileri de günlükten çıkarır; başkasına dokunmaz', () => {
+  for (const g of [program('X', 'W'), program('B', 'A'), program('C', 'B')]) bekleyeneEkle('u6', g);
+  kabulYaz('u6', 'C');
+  expect(oku('bekleyen', 'u6').map((g) => kayitOf(g).surum)).toEqual(['X']);
+});
+
+it('silinip aynı tarihlerle yeniden açılan hafta geçtiyse silme reddedilmiş sayılmaz', () => {
+  const liste = [program('B', 'A'), { ...program('C', 'B'), tur: 'sil' as const, metin: null }, program('N', '')];
+  expect(kalanSurumler(liste, { surum: 'N', onceki: '' })).toEqual([]);
+  // Silme yoksa hafta başka cihazda silinmiştir: önceki yazı kabul edilmemiştir.
+  expect(kalanSurumler([program('B', 'A'), program('N', '')], { surum: 'N', onceki: '' })).toEqual(['B']);
+});
+
+it('sessiz girdi reddedilince ikinci bir uyarı çıkmaz', () => {
+  const g: Girdi = { ...program('B', 'A'), sessiz: true };
+  bekleyeneEkle('u7', g);
+  reddet('u7', g);
+  expect(oku('bekleyen', 'u7')).toEqual([]);
+  expect(kalan('u7')).toEqual([]);
 });

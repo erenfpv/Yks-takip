@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Ayarlar } from './Ayarlar';
+import { bugunTarihi } from './deneme';
 import { Denemelerim } from './Denemelerim';
 import type { Alan } from './dersler';
 import { dersAdi } from './dersler';
 import { useGezinme, type Sekme } from './gezinme';
-import { denemeMi, oturumMu, reddiKapat } from './gunluk';
-import { useCevrimici, useDenemeler, useGunluk, useKayitlar, useSimdi } from './kancalar';
+import { SoruPenceresi } from './GorevPencereleri';
+import { denemeMi, ilerlemeMi, oturumMu, programMi, reddiKapat } from './gunluk';
+import { useCevrimici, useDenemeler, useGunluk, useKayitlar, useProgram, useSimdi } from './kancalar';
 import { KalanGun } from './KalanGun';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
+import type { Birlikte } from './oturumlar';
 import { Pencere } from './Pencere';
-import { gunAdi, saatYaz, sureYaz } from './sure';
+import { bagHaftasi, elleyiKirp } from './program';
+import { Program } from './Program';
+import { birlikteDuzelt } from './programlar';
+import { gunAdi, saatYaz, sureYaz, type Oturum } from './sure';
 
 const SAYFA = 50;
 
@@ -31,6 +37,21 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const reddedilen = useGunluk('reddedilen', uid);
   const cevrimici = useCevrimici();
   const simdi = useSimdi(30_000);
+  const program = useProgram(uid, bugunTarihi(new Date(simdi)), [
+    ...(aciklar?.oturumlar ?? []).flatMap((o) => (o.gorev ? [bagHaftasi(o.gorev)] : [])),
+    // Kabul edilmeyen işaretin yanında görevin şimdiki hali de gösterilir.
+    ...reddedilen.filter(ilerlemeMi).map((g) => g.ilerleme.hafta),
+  ]);
+  const birlikte: Birlikte = (eski, yeni) => {
+    const g = program.gorevBul(eski.gorev);
+    const e = g && elleyiKirp(g, eski, yeni);
+    return e ? birlikteDuzelt(uid, g, e.elle, e.dk, e.soru) : null;
+  };
+  // Göreve bağlı kronometre durunca çözülen soru sorulur.
+  const [soruSor, setSoruSor] = useState<Oturum | null>(null);
+  const tamamlandi = (o: Oturum) => {
+    if (o.gorev) setSoruSor(o);
+  };
 
   // Tarayıcı yer açmak için cihazdaki kayıtları silmesin.
   useEffect(() => {
@@ -45,7 +66,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     !aciklar.onbellekten &&
     !!sonlar &&
     !sonlar.onbellekten &&
-    (denemeler.hata || !denemeler.onbellekten);
+    (denemeler.hata || !denemeler.onbellekten) &&
+    (program.hata || !program.onbellekten);
   // Cihazdaki kopya sunucudakinden kısa olabilir: "daha eski" istendiyse ya da internetsiz silindiyse.
   const silinen = bekleyen.filter((g) => oturumMu(g) && g.tur === 'sil').length;
   const eksikOlabilir =
@@ -55,7 +77,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const isaretli: Record<Sekme, boolean> = {
     denemeler: reddedilen.some(denemeMi),
     kronometre: reddedilen.some(oturumMu),
-    program: false,
+    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g)),
   };
 
   return (
@@ -105,6 +127,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
                 <p>
                   {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)}
                   {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
+                  {o.soru !== undefined && ` · ${o.soru} soru`}
                 </p>
                 <p className="soluk">
                   Kayıt başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Geçerli olan, bu
@@ -115,13 +138,21 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             ))}
 
             {onaylar.map((o) => (
-              <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} />
+              <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} tamamlandi={tamamlandi} />
             ))}
 
             {aciklar === null
               ? null
               : calisanlar.length > 0
-                ? calisanlar.map((o) => <Calisan key={o.id} uid={uid} oturum={o} />)
+                ? calisanlar.map((o) => (
+                    <Calisan
+                      key={o.id}
+                      uid={uid}
+                      oturum={o}
+                      gorevAdi={program.gorevBul(o.gorev)?.ad ?? null}
+                      tamamlandi={tamamlandi}
+                    />
+                  ))
                 : <Secici uid={uid} alan={alan} />}
           </section>
 
@@ -134,6 +165,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
               eksikOlabilir={eksikOlabilir}
               adet={adet}
               dahaFazla={() => setAdet((a) => a + SAYFA)}
+              birlikte={birlikte}
             />
           </section>
         </main>
@@ -150,17 +182,36 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
         </main>
 
         <main hidden={sekme !== 'program'}>
-          <div className="kutu yakinda">
-            <h2>Haftalık Programım</h2>
-            <p className="soluk">Yakında</p>
-          </div>
+          <Program
+            uid={uid}
+            alan={alan}
+            simdi={simdi}
+            program={program}
+            calisanlar={aciklar && calisanlar}
+            onaylar={onaylar.filter((o) => o.gorev)}
+            reddedilen={reddedilen}
+            cevrimici={cevrimici}
+            gezinme={gezinme}
+            tamamlandi={tamamlandi}
+          />
         </main>
 
         {/* Gizli bir sekmenin içinde kalmasın diye pencereler burada durur. */}
-        {ayarlar && <Ayarlar eposta={eposta} alan={alan} yarimForm={gezinme.yarimForm()} kapat={() => setAyarlar(false)} />}
+        {ayarlar && <Ayarlar eposta={eposta} alan={alan} yarimlar={gezinme.yarimlar()} kapat={() => setAyarlar(false)} />}
+        {soruSor && (
+          <SoruPenceresi
+            uid={uid}
+            oturum={soruSor}
+            gorevAdi={program.gorevBul(soruSor.gorev)?.ad ?? null}
+            kapat={() => setSoruSor(null)}
+          />
+        )}
         {gezinme.silmeSorusu && (
           <Pencere baslik="Yazdıkların silinsin mi?" kapat={gezinme.soruyuKapat}>
-            <p>Bu denemeyi henüz kaydetmedin. Çıkarsan yazdıkların kaybolur.</p>
+            <p>
+              {sekme === 'program' ? 'Programdaki değişikliği' : 'Bu denemeyi'} henüz kaydetmedin. Çıkarsan yazdıkların
+              kaybolur.
+            </p>
             <div className="yanyana">
               <button className="tehlike" onClick={gezinme.kapat}>
                 Sil ve çık
