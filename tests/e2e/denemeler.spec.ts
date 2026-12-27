@@ -93,14 +93,13 @@ test('deneme eklenir, sayfası açılır, düzeltilir, silinir; öbür cihazda d
   await kaydet(page);
   await expect(page.getByRole('alert')).toContainText('Kırmızı yazılı');
   await yazDers(page, 'Matematik', 0, 6);
+  await yazDers(page, 'Sosyal', 10, 4);
   await expect(ders(page, 'Matematik')).toContainText('Net −1,5');
   await kaydet(page);
 
   await expect(denemeler(page)).toHaveCount(1);
-  await expect(denemeler(page).first()).toContainText('27 net');
-  await expect(page.getByText("Sosyal'i girilmemiş 1 deneme bu grafikte yok.")).toBeVisible();
+  await expect(denemeler(page).first()).toContainText('36 net');
   // Fen girilmedi: 0 sayılmaz, eksik toplam grafiğe konmaz.
-  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
   await expect(page.getByText('Bütün dersleri girilmemiş 1 deneme bu grafikte yok')).toBeVisible();
   await expect(page.getByLabel('Ders grafikleri')).toContainText('Türkçe');
   await expect(page.getByLabel('Ders grafikleri')).not.toContainText('Fen');
@@ -116,10 +115,10 @@ test('deneme eklenir, sayfası açılır, düzeltilir, silinir; öbür cihazda d
   await yazDers(tablet, 'Fen', 10, 4);
   await kaydet(tablet);
   await expect(tablet.getByRole('row', { name: /Fen/ })).toHaveText('Fen2010469%45');
-  await expect(tablet.locator('.buyuk:visible')).toHaveText('36');
+  await expect(tablet.locator('.buyuk:visible')).toHaveText('45');
 
-  await expect(denemeler(page).first()).toContainText('36 net');
-  await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 36, son 36' })).toBeVisible();
+  await expect(denemeler(page).first()).toContainText('45 net');
+  await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 45, son 45' })).toBeVisible();
 
   await tablet.getByRole('button', { name: 'Sil', exact: true }).click();
   await tablet.getByRole('button', { name: 'Vazgeç' }).click();
@@ -155,20 +154,12 @@ test('içe aktar: önce gösterir, hatalıyı ve var olanı atlar', async ({ pag
   await expect(denemeler(page).first()).toContainText('Örnek branş');
   await esitlendi(page);
 
-  // Sosyal seçimi yalnızca TYT grafiğini değiştirir.
-  const oburGrafikler = async () => {
-    await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
-    await expect(page.getByRole('img', { name: 'TYT Matematik branş neti: 1 deneme, ilk 14, son 14' })).toBeVisible();
-  };
-  // Açılışta Sosyal dahil: 31+9+23+12 = 75.
-  await expect(page.getByRole('button', { name: 'Sosyal dahil' })).toHaveAttribute('aria-pressed', 'true');
+  // TYT toplamına Sosyal her zaman girer, seçimi yoktur: 31+9+23+12 = 75.
+  await expect(page.getByLabel('Genel net').getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 75, son 75' })).toBeVisible();
   await expect(page.getByText("Sosyal'i girilmemiş 1 deneme bu grafikte yok.")).toBeVisible();
-  await oburGrafikler();
-  // Sosyal hariç: 28,5+19+9 = 56,5 ve 31+23+12 = 66.
-  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'TYT toplam net: 2 deneme, ilk 56,5, son 66' })).toBeVisible();
-  await oburGrafikler();
+  await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'TYT Matematik branş neti: 1 deneme, ilk 14, son 14' })).toBeVisible();
 
   // Ders grafiğine branş da girer; yüzde kendi soru sayısına göredir.
   await expect(page.getByRole('img', { name: 'Matematik: 3 deneme, ilk 19, son 14' })).toBeVisible();
@@ -188,13 +179,15 @@ test('grafikte dokunulan denemenin sayısı yazar', async ({ page }) => {
   await uyeOl(page, yeniEposta());
   await sekme(page, 'Denemelerim');
   await esitlendi(page);
-  await iceAktar(page, [tyt('Örnek 1', '2026-01-10'), tyt('Örnek 2', '2026-02-10', { dersler: { Türkçe: [40, 0, 0], Matematik: [40, 0, 0], Fen: [20, 0, 0] } })]);
+  await iceAktar(page, [
+    tyt('Örnek 1', '2026-01-10', { dersler: { Türkçe: [30, 6, 4], Sosyal: [10, 4, 6], Matematik: [20, 4, 16], Fen: [10, 4, 6] } }),
+    tyt('Örnek 2', '2026-02-10', { dersler: { Türkçe: [40, 0, 0], Sosyal: [20, 0, 0], Matematik: [40, 0, 0], Fen: [20, 0, 0] } }),
+  ]);
   await page.getByRole('button', { name: '2 denemeyi kaydet' }).click();
-  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
   const grafik = page.locator('figure', { hasText: 'TYT toplam net' });
-  await expect(grafik.locator('figcaption')).toContainText('100');
+  await expect(grafik.locator('figcaption')).toContainText('120');
   await grafik.getByRole('img').click({ position: { x: 45, y: 100 } });
-  await expect(grafik.locator('figcaption')).toContainText('56,5');
+  await expect(grafik.locator('figcaption')).toContainText('65,5');
   await expect(grafik.locator('figcaption')).toContainText('10 Ocak 2026 · Örnek 1');
   await page.keyboard.press('ArrowRight');
   await expect(grafik.locator('figcaption')).toContainText('Örnek 2');

@@ -59,10 +59,10 @@ describe('hesaplar', () => {
   test('girilmeyen ders 0 sayılmaz, eksik deneme genel grafiğe girmez', () => {
     const eksik: Sonuclar = { turkce: s(30, 6, 4), fen: s(10, 4, 6) };
     expect(toplamNet(eksik, TYT, true)).toBe(37.5);
-    expect(tamMi(eksik, TYT, false)).toBe(false);
+    expect(tamMi(eksik, TYT)).toBe(false);
     const sosyalsiz: Sonuclar = { ...eksik, matematik: s(20, 4, 16) };
-    expect(tamMi(sosyalsiz, TYT, false)).toBe(true);
-    expect(tamMi(sosyalsiz, TYT, true)).toBe(false);
+    expect(tamMi(sosyalsiz, TYT)).toBe(false);
+    expect(tamMi({ ...sosyalsiz, sosyal: s(10, 4, 6) }, TYT)).toBe(true);
     expect(toplamNet({}, TYT, true)).toBeNull();
   });
 
