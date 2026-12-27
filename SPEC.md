@@ -8,6 +8,7 @@ Bu dosya uygulamanın sözleşmesidir. Burada yazmayan bir özellik eklenmez.
 | 3. — 1. parça: üç sekme ve Denemelerim | yapıldı |
 | 3. — 2. parça: Haftalık Programım | yapıldı |
 | 3. — 3. parça: Programın grafikleri | yapıldı |
+| 3. — 4. parça: Yeni görünüm, tablo ve ay grafiği | yapıldı |
 
 Parçalar sırayla ve ayrı ayrı yapıldı. Yeni bir parça önce buraya yazılır, kullanıcı isteyince başlanır.
 
@@ -67,25 +68,28 @@ YKS'ye hazırlanan öğrenci çalışma süresini tutar, denemelerini kaydedip g
 - Gönderilmemiş kayıt varken çıkış yapılmak istenirse uyarılır. Çıkış, cihazda bekleyen kaydı silmez; aynı hesapla yeniden girilince gönderilir.
 
 ### Görünüm
-- Yalnızca koyu tema, sade. Telefon ve tablette rahat okunur, büyük düğmeler.
+- İki renk vardır: **Ahududu** (açık) ve **Çam** (koyu). İlk açılışta Ahududu gelir. Ayrıntısı 4. parçadadır.
+- Telefon ve tablette rahat okunur, büyük düğmeler. Yazı tipi uygulamanın içindedir, internetsiz de gelir.
 - Ana ekrana eklenince tam ekran açılır.
 
-## 3. Üç parça
+## 3. Parçalar
 
 ### Ekran düzeni
 - En üstte yan yana üç sekme: solda "Denemelerim", ortada "Kronometre", sağda "Haftalık Programım".
 - Uygulama açılınca "Kronometre" gelir. İlk sürümdeki ana ekran olduğu gibi bu sekmededir.
 - Sekmeye basınca o sayfa açılır, hangi sekmede olunduğu belli olur. Sekme değişince kronometre durmaz, yarım kalmış yazı silinmez.
 - Üç sekme telefonda tek satıra sığar, iPhone'da üstteki çentiğin altında kalmaz.
-- Başka menü yoktur. Ayarlar ve çıkış köşedeki küçük simgededir: e-posta, alan ve "Hesaptan çık".
+- Başka menü yoktur. Ayarlar ve çıkış köşedeki simgededir: renk, e-posta, alan ve "Hesaptan çık".
+- Eşitleme durumu sayfanın en altında yazar. İnternet yokken en üste çıkar.
 
 ### 1. PARÇA: ÜÇ SEKME VE DENEMELERİM
 **Sayfa düzeni**, yukarıdan aşağıya:
+0. **Üst kart:** son TYT denemesinin toplam neti, tarihi ve bir önceki TYT denemesinden farkı; altında "Deneme ekle" ve "İçe aktar". Yalnızca bütün dersleri girilmiş denemelere bakılır. Böyle TYT denemesi yoksa ikinci sınava (AYT ya da YDT) bakılır, o da yoksa sayı yazmaz.
 1. **Genel net grafiği:** denemelerin toplam neti, tarih sırasıyla. TYT, AYT ve branş ayrı grafiktedir.
    - TYT toplamına Sosyal her zaman girer; "Sosyal hariç" net hiçbir yerde gösterilmez (kullanıcının kararı).
    - Bir dersi (Sosyal da olabilir) hiç girilmemiş TYT ya da AYT denemesi grafiğe konmaz, çünkü toplamı olduğundan düşük görünür. Grafiğin altında kaç denemenin bu yüzden konmadığı yazar.
    - Branşta her dersin grafiği ayrıdır; hangi dersin görüneceği seçilir.
-2. **Ders grafikleri:** her dersin bütün denemelerdeki neti ayrı grafiktedir. TYT ile AYT ayrı bakılır. Branş denemeleri de girer, noktası farklı görünür. Net yerine yüzde olarak da görülebilir.
+2. **Ders grafikleri:** her dersin bütün denemelerdeki neti ayrı grafiktedir. TYT ile AYT ayrı bakılır. Branş denemeleri de girer, noktası farklı görünür. Net yerine yüzde olarak da görülebilir. Her ders küçük bir karedir: son değeri ve gidişinin çizgisi görünür; kareye dokununca grafiğin tamamı açılır.
 3. **Deneme listesi:** tarih, ad, toplam net. Denemeye basınca kendi sayfası açılır. Listenin üstündeki "Seç" düğmesiyle birden çok deneme silinir.
 
 **Denemenin kendi sayfası:** ders ders doğru-yanlış-boş grafiği, ders ders net grafiği, ders ders başarı yüzdesi grafiği (net / soru sayısı), altında bütün sayılar tablo hâlinde. Buradan düzeltilir ve silinir; "Sil" düğmesi en üstte, adın ve netin yanındadır, sayfa kaydırılmadan görünür. Telefonun geri hareketi listeye döndürür; formda yazılmış bir şey varsa önce sorar. Başka sekmedeyken geri hareketi yarım formu silmez, forma döndürür.
@@ -130,10 +134,11 @@ Haftalık program kodun içine yazılmaz, hesapta duran bir yazıdır. Kullanıc
 Sayfanın üstünde "Günlük Hedeflerim", altında "Haftalık Program" vardır.
 
 **Günlük Hedeflerim**
-- Bugünün görevleri öncelik sırasıyla, kutusu işaretlenebilir. "Yetişirse" olanlar altta ayrı, okulda yapılacaklar "Okulda" başlığındadır.
+- Açılışta bugünün görevleri görünür. Üstteki gün şeridinde başka güne dokununca o günün görevleri görünür (ayrıntısı 4. parçada).
+- Günün görevleri öncelik sırasıyla, kutusu işaretlenebilir. "Yetişirse" olanlar altta ayrı, okulda yapılacaklar "Okulda" başlığındadır.
 - Görevin yanında başlat düğmesi: var olan kronometre o görev için çalışır, durunca dakikayı göreve kendisi yazar ve çözülen soru sayısını sorar. İkinci kez çalışılırsa üstüne eklenir.
 - Kronometreden görevin dakikasına yalnızca görevin kendi başlat düğmesiyle yapılan çalışma yazılır. Kronometre sekmesinden başlatılan çalışma, dersi aynı olsa da hiçbir görevin dakikasına yazılmaz. Kayıt listesi ortaktır: ikisi de Kronometre sekmesindeki kayıtlarda ve gün toplamında görünür (kullanıcının kararı).
-- Dakika ve soru elle düzeltilebilir. Programda olmayan iş "Ekstra" olarak eklenebilir. Yapılmayan iş tek dokunuşla yarına taşınabilir.
+- Dakika ve soru elle düzeltilebilir. Programda olmayan iş "Ekstra" olarak eklenebilir. Görevin yanındaki üç noktaya basınca açılan pencerede dakika ve soru düzeltilir, yapılmayan iş yarına taşınır, biten iş yeniden başlatılır.
 - İki haftada birden olan Cumartesi'de saat 12.00'ye kadar biten haftanın, sonra yeni haftanın görevleri görünür (kullanıcının kararı).
 - Görevin dakikası, göreve bağlı kronometre kayıtlarının toplamıdır; kronometre kaydı düzeltilir ya da silinirse görevin dakikası da değişir. Elle düzeltme toplamı değiştirir, sonraki çalışma onun üstüne eklenir. Çalışma, görevin yazılı olduğu güne değil yapıldığı güne sayılır (kullanıcının kararı): kronometre başladığı güne, elle eklenen dakika ve soru yazıldığı güne girer. Bugün o haftanın içinde değilse görevin kendi gününe girer; hangi güne yazılacağı pencerede görünür. 3 saati geçen kayıt, onaylanınca göreve yazılır.
 - Yarına taşınan görevin dakikası ve sorusu çalışıldığı günde kalır, görevin yanında toplamı görünür. Yarın öbür haftadaysa görev orada yeniden açılır; emek verilmişse eski haftada emeğiyle "Ekstra" olarak kalır, planı yeni haftaya geçer (yoksa aynı iş iki haftanın planında birden sayılırdı) ve ikinci kez taşınamaz. Yarının haftası henüz yoksa taşınamaz, nedeni yazar.
@@ -186,7 +191,7 @@ KAYNAKLAR
 
 ### 3. PARÇA: PROGRAMIN GRAFİKLERİ
 Kullanıcının Notion'da kullandığı grafik ve tabloların aynısı "Haftalık Programım" sayfasında olur:
-- **Hafta grafiği:** her gün yan yana iki sütun, mavi "Görev %", yeşil "Saat %". En sonda bütün haftanın sütunları. Hedef çizgisi %85'te durur, değiştirilebilir (%1–200, bütün cihazlarda aynıdır). Dokunulan günün sayıları grafiğin üstünde yazar. %200'ü aşan sütun orada kesilir, sayısı üstüne yazılır.
+- **Hafta grafiği:** her gün yan yana iki sütun, "Görev %" ve "Saat %". En sonda bütün haftanın sütunları. Hedef çizgisi %85'te durur, değiştirilebilir (%1–200, bütün cihazlarda aynıdır). Dokunulan günün sayıları grafiğin üstünde yazar. %200'ü aşan sütun orada kesilir, sayısı üstüne yazılır.
 - **Skor tablosu:** gün, hedef saat, çalışılan saat, Görev %, Saat %, çözülen / hedef soru (örnek: 45 / 60), durum (Tamam, Eksik, Bugün ya da —). En altta haftanın toplamı. Bağlı olmayan çalışmanın toplamı tablonun altında ayrıca yazar.
 - **Yol haritası:** uzun işler için adım listesi (adım, grup, bitiş tarihi, bitti, not) ve yüzde kaçının bittiği.
   - Haftalardan bağımsızdır, hafta değişince ya da silinince durur. Birkaç adım birlikte eklenebilir: her satır bir adım olur (bir seferde en çok 100); grup, tarih ve not hepsine yazılır.
@@ -213,9 +218,69 @@ Hesaplar:
 - Planı olmayan (hiç "Hedef" görevi olmayan) günde yüzde yerine "—" yazar, grafikte sütunu boş kalır. O gün yapılan çalışma "Ekstra" diye çalışılan saate girer. Bu yalnızca görünen addır: görevin türü değişmez, bağlı olmayan kayıt yine Görev %'ye girmez.
 - Haftanın yüzdesi = haftanın toplamı / haftanın plan toplamı. Planı olmayan günde çalışılan saat ve yapılan iş de haftanın toplamına girer. Haftada hiç "Hedef" yoksa haftada da "—" yazar.
 
+### 4. PARÇA: YENİ GÖRÜNÜM, TABLO VE AY GRAFİĞİ
+
+**Görünüm**
+- Renkler, yazı tipi, ölçüler ve düzen kullanıcının onayladığı çizimden alınır. Çizimdeki sayılar ve görevler uydurmadır, uygulamaya konmaz. Eski görünüm kalkar.
+- Çizimde olmayan her şey (giriş, formlar, pencereler, uyarılar, boş sayfalar) aynı tarzda çizilir; hiçbir özellik kaldırılmaz.
+- Yazı tipi Sofia Sans ve Sofia Sans Condensed'dir. Dosyaları siteyle birlikte gelir, başka siteden yüklenmez.
+- Telefonda tek sütun, tablette iki sütundur. Hiçbir sayfa yana kaymaz (skor tablosu gibi geniş tablolar kendi kutusunun içinde kayar).
+- Kronometre çalışırken kalan günün yerini büyük sayaç alır; durunca kalan gün geri gelir.
+
+**Renk seçimi**
+- Ayarlar'daki "Renk" bölümünde iki küçük örnek vardır. Dokununca hemen değişir.
+- Yalnızca o cihazda saklanır; hesaba yazılmaz, öbür cihazlar etkilenmez. Hesaptan çıkınca da kalır.
+- Renk değişince sayfa yenilenmez: kronometre durmaz, yarım kalan yazı silinmez.
+- Uygulama açılırken öbür renk bir an bile görünmez. Tarayıcı saklamaya izin vermezse seçim yalnızca o açılışta geçerlidir.
+
+**Haftalık sayfanın düzeni**, yukarıdan aşağıya:
+1. **Seçili gün:** günün tarihi, "Hedef" işlerinin kaçının bittiği (o gün hiç "Hedef" yoksa bütün işler sayılır) ve açık haftanın gün şeridi.
+   - Sayfa açılınca bu hafta ve bugün seçilidir. Güne dokununca "Günlük Hedeflerim" o günün işlerini gösterir.
+   - Kutu işaretleme ve düzeltme her günde çalışır. Başlat, "Ekstra iş ekle" ve yarına taşıma yalnızca bugündedir.
+   - Bugün hiçbir haftada değilse bugünün tarihi görünür ve "Bugün için program yok." yazar; şeritten yine gün seçilebilir.
+   - Tarih değişince (gece yarısı) sayfa yeniden bugüne döner. Açık haftada olmayan seçili gün geçerli sayılmaz.
+   - Açık bir pencere (silme, düzeltme) hangi hafta ya da görev için açıldıysa onun kalır; tarih ya da açık hafta değişince başka haftaya geçmez.
+   - "Yarına taşı" yalnızca görevin kendisi bu haftanın bugününde yazılıysa görünür.
+2. **Günlük Hedeflerim:** seçili günün işleri, sağ üstte o gün çalışılan süre ve "en az" süresi.
+3. **Haftalık Program:** haftanın tarihi ve yüzdesi, "Programı düzenle" ve tablo. Tarihe dokununca başka hafta seçilir; seçilen haftanın şeridi, işleri, tablosu ve kapalı satırları birlikte değişir.
+4. **Ay grafiği** ve **Bu ay ders ders**.
+5. **Kapalı satırlar:** Görev ve saat grafiği, Skor tablosu, Konu hedefleri, Kurallar ve kaynaklar, Yol Haritası, Haftaları karşılaştır. Dokununca açılır, yeniden dokununca kapanır. Satırın sağında kısa bilgisi yazar (hedef çizgisi, eksik gün sayısı, biten konu, biten adım).
+6. "Tarifi kopyala", "Haftayı Claude'a gönder", "Bu haftayı sil".
+
+Uyarılar, kabul edilmeyen değişiklikler ve ulaşılamayan bölümlerin açıklaması kapalı satırda kalmaz, sayfanın en üstünde görünür.
+
+**Tablo**
+- Var olan görevlerden ve işaretlerden hesaplanır. Yeni kayıt türü yoktur, hiçbir sayı saklanmaz, Firebase kuralı değişmez.
+- Satırlar ders, sütunlar gündür. Ders adının başındaki TYT, AYT, YDT atılır: "TYT Matematik", "AYT Matematik" ve "Matematik" aynı satırdır. Büyük/küçük harf fark etmez. Önce Paragraf, Matematik, Geometri, Fizik, Kimya, Biyoloji ve Türkçe, sonra seçim listesindeki öbür dersler, en sonda listede olmayanlar durur.
+- Bir kutu, o gün için yazılmış o dersin "Hedef" görevlerine bakar: hepsi işaretliyse dolar, biri bile değilse boş kalır, o gün hiç "Hedef"i yoksa nokta olur. İşin hangi gün bitirildiği fark etmez: Pazartesi'nin işi Salı işaretlenirse Pazartesi'nin kutusu dolar.
+- "Yetişirse" ve "Ekstra" kutuya girmez. Dönemde hiç "Hedef"i olmayan dersin satırı yoktur.
+- Kutuya elle dokunulmaz.
+- En altta günün yüzdesi yazar. Gelecek günde ve planı olmayan günde "–" yazar.
+
+**Yüzdeler**
+- Günün ve haftanın yüzdesi 3. parçadaki Görev %'dir; emek ve işaret yine yapıldığı güne girer. Bu yüzden bir günün bütün kutuları doluyken yüzdesi 100'den az olabilir (iş ertesi gün bitirildiyse).
+- Bitmemiş haftada ve ayda yalnızca bugüne kadarki plan (bugün dahil) ve bugüne kadar yapılan iş sayılır.
+- Skor tablosu ile hafta grafiğinin "Hafta" sayısı bütün haftanın planına göredir, 3. parçadaki gibi kalır. Hafta sürerken iki sayı farklı olabileceği için tablonun altında bu yazar.
+- Ay, ayın günlerinin toplamıdır. İki haftada birden olan Cumartesi'de iki haftanın o güne yazılmış işleri birlikte sayılır; hiçbir iş iki kez sayılmaz.
+- Haftalar iç içe geçmişse (tarih değiştirilip yeniden kaydedilmiş program) ortak günlerde yalnızca "Bu hafta" kuralının seçeceği hafta sayılır: en geç başlayan, aynı gün başlayanlardan en geç biten. Biten haftanın son günü, başlayan haftanın ilk günüyse bu gerçek ortak Cumartesi'dir ve ikisi birlikte sayılır.
+
+**Ay grafiği**
+- Her günün yüzdesi çizgiyle, her haftanın yüzdesi kalın yatay çizgiyle görünür. Haftanın yüzdesi, hafta iki aya yayılsa da bütün haftanındır; Haftalık Program'da yazanla aynıdır.
+- 100'ü aşan gün ve hafta çizgide 100'de kesilir, yazan sayı kesilmez. Planı olmayan günde ve gelecek günlerde çizgi yoktur, iki gün onun üstünden birleştirilmez.
+- Ortak gün grafikte tek haftanın çizgisindedir: ortak Cumartesi başlayan haftanın çizgisine çizilir.
+- Yanındaki halkada ayın yüzdesi, plan saati ve biten saati yazar.
+- Oklarla eski aylara gidilir. İlk haftanın ayından öncesine ve içinde bulunulan aydan sonrasına gidilmez.
+- Ayın eski haftaları ekran o bölüme yaklaşınca okunur; her açılışta okunsa Firebase'in günlük sınırı dolabilirdi. Hepsi gelmeden sayı yazılmaz. Haftalardan biri yalnızca cihazdaki kopyasından geldiyse (internet yok ya da ağ internete çıkamıyor) eksik görünebileceği yazar. Ayın hiç haftası yoksa aynı şey haftaların listesi için geçerlidir.
+
+**Bu ay ders ders**
+- Biten: dolan kutu sayısı / bugüne kadarki kutu sayısı. Yüzde ikisinin oranıdır.
+- Üst üste: dersin o ayki en uzun kesintisiz dizisi. Yalnızca dersin programda olduğu günler sayılır; ders programda olmayan gün diziyi bozmaz. Henüz bitmemiş bugün diziyi bozmaz.
+
+**Telefon ve tablet:** telefonda tablo seçili haftayı gösterir. Tablette "Hafta" ya da "Ay" seçilir; Ay, grafikte açık olan aydır. Geniş tablette ay tablosunun sağında Biten, Yüzde ve Üst üste de vardır, o zaman ayrı "Bu ay ders ders" bölümü görünmez.
+
 ### Her parçada kurallar
 - Depo herkese açıktır. Kullanıcının gerçek netleri ve programı koda, testlere ya da bu dosyaya yazılmaz; testlerde uydurma veri kullanılır. Veriler yalnızca kullanıcının hesabında durur.
-- Telefonda rahat kullanılır, internet yokken de açılır, mevcut koyu tasarıma uyar.
+- Telefonda ve tablette rahat kullanılır, internet yokken de açılır, iki renkte de okunur.
 - Kodlamadan önce plan `karsi-gorus` ajanına sorgulatılır. Bitince testler çalıştırılır, `denetci` ajanına incelettirilir, haklı bulgular düzeltilir.
 - Site `docs/` klasörüne derlenir, pull request açılır, bağlantısı verilir. Firebase kuralı değişecekse metni verilir. Telefonda neyin deneneceği en fazla beş maddede yazılır.
 
@@ -264,6 +329,6 @@ kullanicilar/{uid}/ayarlar/grafik { hedef }
 Firebase'de e-postayla hesap açma herkese açıktır; davet kodu hesabı değil, **veri yazmayı** engeller. Kodsuz açılan hesap boş kalır, hiçbir şey okuyamaz ve yazamaz.
 
 ## 6. Testler
-- Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri, program yazısını okuma ve yazma, yazı değişince görevlerin eşlenmesi, görevin dakikası, haftanın sonucu, grafiklerin hesapları, yol haritasının grupları.
+- Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri, program yazısını okuma ve yazma, yazı değişince görevlerin eşlenmesi, görevin dakikası, haftanın sonucu, grafiklerin hesapları, tablo ve ay hesapları (ortak Cumartesi, bitmemiş hafta ve ay, üst üste), yol haritasının grupları.
 - Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt, bayat değişiklik ve bayat silme reddedilir, saati ters `onay` kaydı kabul edilir. Program, işaretler, yol haritası ve hedef çizgisi için de aynısı denenir.
-- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme. Haftalık program: yapıştırma ve hatalı yazı, görevden kronometre, Ekstra, yarına taşıma, ortak Cumartesi, düzenleme, hafta silme, iki cihazda çakışma, yarım kalan yazı. Grafikler: skor tablosunun sayıları, bağlı olmayan çalışma, plansız ve eksik gün, ortak Cumartesi, hedef çizgisi, haftaları karşılaştırma. Yol haritası: ekleme, işaret, düzeltme, silme, internetsiz kullanım, iki cihazda çakışma. Ayrıca eski kural metniyle açılış.
+- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme. Haftalık program: yapıştırma ve hatalı yazı, görevden kronometre, Ekstra, yarına taşıma, ortak Cumartesi, düzenleme, hafta silme, iki cihazda çakışma, yarım kalan yazı. Grafikler: skor tablosunun sayıları, bağlı olmayan çalışma, plansız ve eksik gün, ortak Cumartesi, hedef çizgisi, haftaları karşılaştırma. Yol haritası: ekleme, işaret, düzeltme, silme, internetsiz kullanım, iki cihazda çakışma. Görünüm: renk seçimi (kronometre çalışırken ve form yarımken, kapatıp açınca), gün şeridi, kapalı satırlar, tablo ve ay, eski ay, dar telefon ve tablet eni, yazı tipinin internetsiz gelmesi. Ayrıca eski kural metniyle açılış.

@@ -3,7 +3,7 @@ import { bugunTarihi } from './deneme';
 import { bolumler, dersAdi, type Alan } from './dersler';
 import { soruYaz } from './oturumlar';
 import { Pencere } from './Pencere';
-import { DAKIKA_SINIRI, GOREV_ADI_SINIRI, SORU_SINIRI, elleDuzelt, emekGunu, gunYaz, type Gorev, type Hafta } from './program';
+import { DAKIKA_SINIRI, GOREV_ADI_SINIRI, SORU_SINIRI, elleDuzelt, emekGunu, gunYaz, type Gorev } from './program';
 import { ekstraEkle, emegiDuzelt } from './programlar';
 import { sureYaz, type Oturum } from './sure';
 
@@ -59,12 +59,32 @@ export function SoruPenceresi({
   );
 }
 
-export function EmekPenceresi({ uid, gorev: g, kapat }: { uid: string; gorev: Gorev; kapat: () => void }) {
+/** Görevin üç noktası: dakika ve soru düzeltilir, yapılmayan iş yarına taşınır. */
+export function EmekPenceresi({
+  uid,
+  gorev: g,
+  tasi,
+  baslat,
+  kapat,
+}: {
+  uid: string;
+  gorev: Gorev;
+  /** null: taşınamaz. */
+  tasi: (() => void) | null;
+  /** Biten işe yeniden çalışmak için. null: başlatılamaz. */
+  baslat: (() => void) | null;
+  kapat: () => void;
+}) {
   const [acilis] = useState({ dk: g.gercek, soru: g.cozulen });
   const [dk, setDk] = useState(String(g.gercek));
   const [soru, setSoru] = useState(String(g.cozulen));
   const gun = emekGunu(g, bugunTarihi());
   const [hata, setHata] = useState<string | null>(null);
+  const kirli = dk !== String(acilis.dk) || soru !== String(acilis.soru);
+  const yap = (is: () => void) => () => {
+    is();
+    kapat();
+  };
   return (
     <Pencere baslik="Dakika ve soruyu düzelt" kapat={kapat}>
       <form
@@ -106,6 +126,17 @@ export function EmekPenceresi({ uid, gorev: g, kapat }: { uid: string; gorev: Go
           </p>
         )}
         <button className="ana-dugme">Kaydet</button>
+        {tasi && (
+          <button type="button" disabled={kirli} onClick={yap(tasi)}>
+            Yarına taşı
+          </button>
+        )}
+        {baslat && (
+          <button type="button" disabled={kirli} onClick={yap(baslat)}>
+            Yeniden başlat
+          </button>
+        )}
+        {kirli && (tasi || baslat) && <p className="soluk">Önce yazdığını kaydet.</p>}
         <button type="button" onClick={kapat}>
           Vazgeç
         </button>
@@ -125,7 +156,8 @@ export function EkstraPenceresi({
 }: {
   uid: string;
   alan: Alan;
-  hafta: Hafta;
+  /** Kimliği. */
+  hafta: string;
   gun: string;
   sira: number;
   kapat: () => void;
@@ -150,10 +182,11 @@ export function EkstraPenceresi({
           if (dk !== null && (dk < 1 || dk > DAKIKA_SINIRI)) h.push(`Dakika 1 ile ${DAKIKA_SINIRI} arasında olmalı.`);
           setHatalar(h);
           if (h.length > 0) return;
-          ekstraEkle(uid, { hafta: hafta.id, gun, sira, ders, ad: temizAd, tahmini: dk });
+          ekstraEkle(uid, { hafta, gun, sira, ders, ad: temizAd, tahmini: dk });
           kapat();
         }}
       >
+        <p className="soluk">{gunYaz(gun)} gününe eklenir.</p>
         <label>
           Yapacağın iş
           <input value={ad} maxLength={GOREV_ADI_SINIRI} onChange={(e) => setAd(e.target.value)} />

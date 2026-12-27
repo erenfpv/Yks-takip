@@ -30,7 +30,7 @@ export function DenemeSilme({ alan, denemeler, sil, vazgec }: Ozellik) {
               {d.ad}
               {/* Adı, tarihi ve türü aynı olan iki deneme netinden ayırt edilir. */}
               <span className="soluk">
-                {tarihYaz(d.tarih)} · {turAdi(d.tur, alan)} · {toplam === null ? '–' : netYaz(toplam)} net
+                {tarihYaz(d.tarih)}, {turAdi(d.tur, alan)}, {toplam === null ? '–' : netYaz(toplam)} net
               </span>
             </li>
           );

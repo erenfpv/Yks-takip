@@ -21,6 +21,7 @@ import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
 import type { Birlikte } from './oturumlar';
 import { Pencere } from './Pencere';
+import { Kisi } from './Simge';
 import { bagHaftasi, elleyiKirp } from './program';
 import { Program } from './Program';
 import { birlikteDuzelt } from './programlar';
@@ -92,37 +93,26 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
 
   return (
     <>
-      <nav className="ust-sekmeler" aria-label="Sayfalar">
-        <div>
-          {SEKMELER.map((s) => (
-            <button key={s.id} aria-current={s.id === sekme ? 'page' : undefined} onClick={() => gezinme.sekmeSec(s.id)}>
-              {s.ad}
-              {isaretli[s.id] && <span className="isaret" role="img" aria-label="uyarı var" />}
-            </button>
-          ))}
-        </div>
-      </nav>
       <div className="sayfa">
-        <header>
-          <h1>YKS Takip</h1>
-          <span className={`esitleme ${durum}`} role="status">
-            {durum === 'yok'
-              ? 'İnternet yok, kayıtlar bu cihazda'
-              : durum === 'tamam'
-                ? 'Eşitlendi'
-                : 'Eşitleniyor'}
-          </span>
-          <button className="yazi-dugme simge" aria-label="Ayarlar" onClick={() => setAyarlar(true)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 20c0-3.6 3.6-6 8-6s8 2.4 8 6" />
-            </svg>
+        <header className="ust">
+          <h1 className="gizli-yazi">YKS Takip</h1>
+          <nav className="ust-sekmeler" aria-label="Sayfalar">
+            {SEKMELER.map((s) => (
+              <button key={s.id} aria-current={s.id === sekme ? 'page' : undefined} onClick={() => gezinme.sekmeSec(s.id)}>
+                {s.ad}
+                {isaretli[s.id] && <span className="isaret" role="img" aria-label="uyarı var" />}
+              </button>
+            ))}
+          </nav>
+          <button className="ayarlar-dugmesi" aria-label="Ayarlar" onClick={() => setAyarlar(true)}>
+            <Kisi />
           </button>
         </header>
 
         <main className="sutunlar" hidden={sekme !== 'kronometre'}>
           <section className="sutun" aria-label="Kronometre">
-            <KalanGun alan={alan} simdi={simdi} />
+            {/* Kronometre çalışırken yerini büyük sayaç alır. */}
+            {calisanlar.length === 0 && <KalanGun alan={alan} simdi={simdi} />}
 
             {hata && (
               <div className="kutu uyari" role="alert">
@@ -135,9 +125,9 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
               <div key={o.surum} className="kutu uyari" role="alert">
                 <h2>{tur === 'sil' ? 'Bu kayıt silinemedi' : 'Bu değişiklik kaydedilemedi'}</h2>
                 <p>
-                  {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)}
+                  {dersAdi(o.dersId)}, {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)}
                   {o.bitis !== null && ` – ${saatYaz(o.bitis)} (${sureYaz(o.bitis - o.baslangic)})`}
-                  {o.soru !== undefined && ` · ${o.soru} soru`}
+                  {o.soru !== undefined && `, ${o.soru} soru`}
                 </p>
                 <p className="soluk">
                   Kayıt başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Geçerli olan, bu
@@ -206,6 +196,11 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             tamamlandi={tamamlandi}
           />
         </main>
+
+        {/* Sayfanın dibindedir; internet yokken stil dosyası en üste alır. */}
+        <p className={`esitleme ${durum}`} role="status">
+          {durum === 'yok' ? 'İnternet yok, kayıtlar bu cihazda' : durum === 'tamam' ? 'Eşitlendi' : 'Eşitleniyor'}
+        </p>
 
         {/* Gizli bir sekmenin içinde kalmasın diye pencereler burada durur. */}
         {ayarlar && <Ayarlar eposta={eposta} alan={alan} yarimlar={gezinme.yarimlar()} kapat={() => setAyarlar(false)} />}

@@ -163,11 +163,17 @@ test('içe aktar: önce gösterir, hatalıyı ve var olanı atlar', async ({ pag
   await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'TYT Matematik branş neti: 1 deneme, ilk 14, son 14' })).toBeVisible();
 
-  // Ders grafiğine branş da girer; yüzde kendi soru sayısına göredir.
+  // Derse dokununca grafiği açılır. Branş da girer; yüzde kendi soru sayısına göredir.
+  const dersKaresi = (ad: string) => page.getByLabel('Ders grafikleri').getByRole('button', { name: ad });
+  await expect(dersKaresi('Matematik')).toContainText('14');
+  await dersKaresi('Matematik').click();
   await expect(page.getByRole('img', { name: 'Matematik: 3 deneme, ilk 19, son 14' })).toBeVisible();
   await page.getByRole('button', { name: 'Yüzde' }).click();
   await expect(page.getByRole('img', { name: 'Matematik: 3 deneme, ilk %47,5, son %56' })).toBeVisible();
+  await dersKaresi('Matematik').click();
+  await expect(page.getByRole('img', { name: /^Matematik:/ })).toHaveCount(0);
   await page.getByLabel('Ders grafikleri').getByRole('button', { name: 'AYT' }).click();
+  await dersKaresi('Fen').click();
   await expect(page.getByRole('img', { name: 'Fen: 1 deneme, ilk %35, son %35' })).toBeVisible();
 
   await iceAktar(page, liste);
@@ -187,10 +193,13 @@ test('grafikte dokunulan denemenin sayısı yazar', async ({ page }) => {
   ]);
   await page.getByRole('button', { name: '2 denemeyi kaydet' }).click();
   const grafik = page.locator('figure', { hasText: 'TYT toplam net' });
-  await expect(grafik.locator('figcaption')).toContainText('120');
+  // Son denemenin neti ve farkı en üstte yazar.
+  await expect(page.getByRole('region', { name: 'Son deneme' })).toContainText('120TYT toplam net');
+  await expect(page.getByRole('region', { name: 'Son deneme' })).toContainText('54,5 net fazla');
+  await expect(grafik.locator('text.deger-yazisi')).toHaveText(['120', '65,5']);
   await grafik.getByRole('img').click({ position: { x: 45, y: 100 } });
   await expect(grafik.locator('figcaption')).toContainText('65,5');
-  await expect(grafik.locator('figcaption')).toContainText('10 Ocak 2026 · Örnek 1');
+  await expect(grafik.locator('figcaption')).toContainText('10 Ocak 2026, Örnek 1');
   await page.keyboard.press('ArrowRight');
   await expect(grafik.locator('figcaption')).toContainText('Örnek 2');
 });
@@ -381,7 +390,7 @@ test('deneme sayfasında Sil kaydırmadan görünür; vazgeçince silinmez, sili
   });
   expect(kapali).toBe(true);
   await expect(page.getByRole('dialog')).toContainText('1 deneme silinsin mi?');
-  await expect(sorulan(page)).toHaveText(['Örnek 110 Ocak 2026 · TYT · 56,5 net']);
+  await expect(sorulan(page)).toHaveText(['Örnek 110 Ocak 2026, TYT, 56,5 net']);
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await page.goBack();
   await expect(denemeler(page)).toHaveCount(2);
@@ -390,6 +399,7 @@ test('deneme sayfasında Sil kaydırmadan görünür; vazgeçince silinmez, sili
   await sil.click();
   await page.getByRole('button', { name: 'Evet, sil' }).click();
   await expect(denemeler(page)).toHaveCount(1);
+  await page.getByLabel('Ders grafikleri').getByRole('button', { name: 'Türkçe' }).click();
   await expect(page.getByRole('img', { name: 'Türkçe: 1 deneme, ilk 28,5, son 28,5' })).toBeVisible();
   await esitlendi(page);
 
@@ -429,7 +439,7 @@ test('toplu silme: Seç, Tümünü seç, vazgeçme; elle eklenen de aktarılan d
   await page.getByLabel('Tümünü seç').check();
   for (const ad of ['Elle', 'Örnek 1', 'Örnek AYT', 'Örnek branş']) await expect(isaretle(page, ad)).toBeChecked();
   // Satıra dokunmak sayfayı açmaz, işareti kaldırır.
-  await denemeler(page).filter({ hasText: 'Örnek AYT' }).getByText('12 Mart 2026').click();
+  await denemeler(page).filter({ hasText: 'Örnek AYT' }).getByText(/^12 Mart/).click();
   await expect(isaretle(page, 'Örnek AYT')).not.toBeChecked();
   await expect(page.getByLabel('Tümünü seç')).not.toBeChecked();
   await page.getByRole('button', { name: '3 denemeyi sil' }).click();

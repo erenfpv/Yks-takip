@@ -147,6 +147,13 @@ export function haftaYaz(h: { baslangic: string; bitis: string }): string {
   return `${bas} – ${yaz(h.bitis, { month: 'long', year: 'numeric' })}`;
 }
 
+/** 26 Aralık – 2 Ocak. Yılı ancak hafta bütünüyle başka yıldaysa yazar. */
+export function haftaKisaYaz(h: { baslangic: string; bitis: string }, bugun: string): string {
+  const buYil = bugun.slice(0, 4);
+  if (h.baslangic.slice(0, 4) !== buYil && h.bitis.slice(0, 4) !== buYil) return haftaYaz(h);
+  return haftaYaz(h).replace(/ \d{4}/g, '');
+}
+
 /**
  * Bugün hangi haftanın görevleri görünür? Hafta öğlen başlar, öğlen biter: iki haftanın
  * ortak gününde saat 12.00'ye kadar biten, sonra başlayan hafta. Öbürü yoksa var olan görünür.

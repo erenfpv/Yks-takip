@@ -3,7 +3,8 @@ import {
   DK,
   PAZARTESI,
   PROGRAM,
-  gun,
+  bolum,
+  gunSec,
   gunluk,
   haftalik,
   ikinciCihaz,
@@ -14,6 +15,9 @@ import {
   programliAc,
   saat,
   satir,
+  satirAc,
+  seciliGun,
+  yarinaTasi,
 } from './programYardim';
 import {
   baslat,
@@ -51,34 +55,48 @@ test('program yapıştırılır: hata satırıyla söylenir, özet gösterilir, 
   await page.getByRole('button', { name: 'Özeti göster' }).click();
   const ozet = page.locator('.ozet');
   await expect(ozet).toContainText('2 – 9 Ocak 2027');
-  await expect(ozet).toContainText('2 gün · 5 görev · 3 sa 40 dk · 45 soru');
+  await expect(ozet).toContainText('2 gün, 5 görev, 3 sa 40 dk, 45 soru');
   await expect(ozet).toContainText('Yeni hafta açılacak');
   await page.getByRole('button', { name: 'Yazıya dön' }).click();
   await expect(kutu(page)).toHaveValue(PROGRAM);
   await page.getByRole('button', { name: 'Özeti göster' }).click();
   await kaydet(page);
 
-  await expect(gunluk(page)).toContainText('4 Ocak Pazartesi · en az 3 sa');
+  await expect(seciliGun(page)).toContainText('4Ocak Pazartesi3 işin hiçbiri bitmedi');
+  await expect(gunluk(page)).toContainText('0 dk, en az 3 sa');
   await expect(gunluk(page).getByRole('group', { name: 'Hedefler' }).getByRole('listitem')).toHaveCount(2);
   await expect(gunluk(page).getByRole('group', { name: 'Okulda' })).toContainText('Örnek sayfalar');
   await expect(gunluk(page).getByRole('group', { name: 'Yetişirse' })).toContainText('Fazla sorular');
   // "Yetişirse" en alttadır, hedefler sırasıyladır.
   await expect(gunluk(page).locator('.gorev-ad')).toHaveText(['Örnek test', 'Örnek tekrar', 'Örnek sayfalar', 'Fazla sorular']);
-  await expect(satir(page, 'Örnek test')).toContainText('TYT Matematik · 45 dk · 25 soru');
+  await expect(satir(page, 'Örnek test')).toContainText('TYT Matematik, 45 dk, 25 soru');
   await expect(satir(page, 'Örnek test')).toContainText('akşam');
-  await expect(gun(page, 'Pazartesi')).toContainText('0 / 4 görev');
-  await expect(gun(page, 'Salı')).toContainText('0 / 1 görev');
-  await expect(haftalik(page).getByRole('region', { name: 'Kurallar' })).toContainText('Örnek kural');
-  await expect(haftalik(page).getByRole('region', { name: 'Kaynaklar' })).toContainText('Örnek kitap');
+  await expect(seciliGun(page).getByRole('button')).toHaveCount(8);
+  await gunSec(page, '5 Ocak Salı');
+  await expect(seciliGun(page)).toContainText('5Ocak Salı1 iş var, bitmedi');
+  await expect(gunluk(page).locator('.gorev-ad')).toHaveText(['Salı işi']);
+  // Kronometre ve ekstra iş yalnızca bugün içindir.
+  await expect(page.getByRole('button', { name: /: Başlat$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ekstra iş ekle' })).toHaveCount(0);
+  await gunSec(page, '6 Ocak Çarşamba');
+  await expect(seciliGun(page)).toContainText('Görev yazılmamış');
+  await gunSec(page, '4 Ocak Pazartesi');
+  // Bölümler kapalı gelir, dokununca açılır.
+  await expect(bolum(page, 'Kurallar')).toHaveCount(0);
+  await satirAc(page, 'Kurallar ve kaynaklar');
+  await expect(bolum(page, 'Kurallar')).toContainText('Örnek kural');
+  await expect(bolum(page, 'Kaynaklar')).toContainText('Örnek kitap');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await esitlendi(page);
 
   const { baglam, sayfa: tablet } = await ikinciCihaz(browser, eposta);
   await satir(tablet, 'Örnek test').getByRole('checkbox').click();
-  await haftalik(tablet).getByRole('checkbox', { name: 'Örnek konu bitecek' }).click();
+  await satirAc(tablet, 'Konu hedefleri');
+  await tablet.getByRole('checkbox', { name: 'Örnek konu bitecek' }).click();
   await expect(satir(page, 'Örnek test').getByRole('checkbox')).toBeChecked();
-  await expect(haftalik(page).getByRole('checkbox', { name: 'Örnek konu bitecek' })).toBeChecked();
-  await expect(gun(page, 'Pazartesi')).toContainText('1 / 4 görev');
+  await satirAc(page, 'Konu hedefleri');
+  await expect(page.getByRole('checkbox', { name: 'Örnek konu bitecek' })).toBeChecked();
+  await expect(seciliGun(page)).toContainText('3 işin 1’i bitti');
   // İşareti kaldırmak da öbür cihaza geçer.
   await satir(page, 'Örnek test').getByRole('checkbox').click();
   await expect(satir(tablet, 'Örnek test').getByRole('checkbox')).not.toBeChecked();
@@ -105,13 +123,13 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await expect(satirlar(page).first()).toContainText('TYT Matematik');
 
   await sekme(page, 'Haftalık Programım');
-  await expect(satir(page, 'Örnek test')).toContainText('30 dk çalışıldı · 12 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('30 dk çalışıldı, 12 soru çözüldü');
   await page.getByRole('button', { name: 'Örnek test: Başlat' }).click();
   await saat(page, PAZARTESI + 50 * DK);
   await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
   await page.getByLabel('Bu çalışmada çözülen soru').fill('8');
   await page.getByRole('button', { name: 'Kaydet' }).click();
-  await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı · 20 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı, 20 soru çözüldü');
 
   // Elle düzeltme toplamı değiştirir; sonraki çalışma onun üstüne eklenir.
   await page.getByRole('button', { name: 'Örnek test: Düzelt' }).first().click();
@@ -119,12 +137,12 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await page.getByLabel('Çalışılan dakika').fill('40');
   await page.getByLabel('Çözülen soru').fill('22');
   await page.getByRole('button', { name: 'Kaydet' }).click();
-  await expect(satir(page, 'Örnek test')).toContainText('40 dk çalışıldı · 22 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('40 dk çalışıldı, 22 soru çözüldü');
   await page.getByRole('button', { name: 'Örnek test: Başlat' }).click();
   await saat(page, PAZARTESI + 60 * DK);
   await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
   await page.getByRole('button', { name: 'Soru çözmedim' }).click();
-  await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı · 22 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı, 22 soru çözüldü');
 
   // Kronometre kaydı silinince görevden de düşer.
   await sekme(page, 'Kronometre');
@@ -137,7 +155,7 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await esitlendi(page);
   await page.reload();
   await sekme(page, 'Haftalık Programım');
-  await expect(satir(page, 'Örnek test')).toContainText('40 dk çalışıldı · 22 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('40 dk çalışıldı, 22 soru çözüldü');
 
   // Kayıtların hepsi silinse de elle düşülen 10 dakika sonraki çalışmadan düşülmez.
   await sekme(page, 'Kronometre');
@@ -154,7 +172,7 @@ test('görevden kronometre: dakika kendiliğinden yazılır, soru sorulur, ikinc
   await saat(page, PAZARTESI + 75 * DK);
   await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
   await page.getByRole('button', { name: 'Soru çözmedim' }).click();
-  await expect(satir(page, 'Örnek test')).toContainText('15 dk çalışıldı · 2 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('15 dk çalışıldı, 2 soru çözüldü');
   await esitlendi(page);
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
@@ -247,7 +265,7 @@ test('ekstra iş eklenir; yapılmayan iş yarına taşınır, emeği korunur', a
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('İşin adını yaz.');
   await page.getByLabel('Yapacağın iş').fill('Fazladan | test');
-  await page.getByLabel('Ders').selectOption('AYT Kimya');
+  await page.getByRole('dialog').getByLabel('Ders').selectOption('AYT Kimya');
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(gunluk(page).getByRole('group', { name: 'Ekstra' })).toContainText('Fazladan / test');
 
@@ -255,14 +273,24 @@ test('ekstra iş eklenir; yapılmayan iş yarına taşınır, emeği korunur', a
   await page.getByLabel('Çalışılan dakika').fill('15');
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await satir(page, 'Örnek test').getByRole('checkbox').click();
-  await expect(page.getByRole('button', { name: 'Örnek test: Yarına taşı' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Örnek tekrar: Yarına taşı' }).click();
+  // Biten iş taşınmaz.
+  await page.getByRole('button', { name: 'Örnek test: Düzelt' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Yarına taşı' })).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
+  // Yazılan ama kaydedilmeyen dakika taşırken kaybolmaz: önce kaydedilir.
+  await page.getByRole('button', { name: 'Örnek tekrar: Düzelt' }).click();
+  await page.getByLabel('Çalışılan dakika').fill('20');
+  const tasi = page.getByRole('dialog').getByRole('button', { name: 'Yarına taşı' });
+  await expect(tasi).toBeDisabled();
+  await page.getByLabel('Çalışılan dakika').fill('15');
+  await tasi.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(satir(page, 'Örnek tekrar')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Fazladan / test: Yarına taşı' }).click();
+  await yarinaTasi(page, 'Fazladan / test');
   await expect(satir(page, 'Fazladan')).toHaveCount(0);
-  await gun(page, 'Salı').locator('summary').click();
-  await expect(gun(page, 'Salı').getByRole('listitem')).toHaveCount(3);
-  await expect(gun(page, 'Salı')).toContainText('15 dk çalışıldı');
+  await gunSec(page, '5 Ocak Salı');
+  await expect(gunluk(page).getByRole('listitem')).toHaveCount(3);
+  await expect(gunluk(page)).toContainText('15 dk çalışıldı');
   // Yazıda da yeni günündedir; değiştirmeden kaydetmek bir şeyi bozmaz.
   await page.getByRole('button', { name: 'Programı düzenle' }).click();
   await expect(kutu(page)).toHaveValue(/Salı \| en az 2 saat[^]*Örnek tekrar[^]*Fazladan \/ test \| - \| - \| Ekstra/);
@@ -294,8 +322,12 @@ test('ortak Cumartesi 12.00’ye kadar biten, sonra yeni haftanın görevleri g�
   await expect(satir(page, 'Eski haftanın işi')).toBeVisible();
   // Yarın hiçbir haftada değil.
   await expect(page.getByText('Yarının programı henüz yok.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Yarına taşı/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eski haftanın işi: Düzelt' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Yarına taşı' })).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await programYaz(page, YENI);
+  // Kaydedilen hafta açılır; bugünün işleri öğlene kadar biten haftadadır.
+  await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('26 Aralık 2026 – 2 Ocak 2027 (bu hafta)');
   await expect(satir(page, 'Eski haftanın işi')).toBeVisible();
   await expect(satir(page, 'Yeni haftanın işi')).toHaveCount(0);
 
@@ -303,8 +335,8 @@ test('ortak Cumartesi 12.00’ye kadar biten, sonra yeni haftanın görevleri g�
   await page.getByRole('button', { name: 'Yarım kalan: Düzelt' }).first().click();
   await page.getByLabel('Çalışılan dakika').fill('10');
   await page.getByRole('button', { name: 'Kaydet' }).click();
-  await page.getByRole('button', { name: 'Yarım kalan: Yarına taşı' }).click();
-  await page.getByRole('button', { name: 'Eski haftanın işi: Yarına taşı' }).click();
+  await yarinaTasi(page, 'Yarım kalan');
+  await yarinaTasi(page, 'Eski haftanın işi');
   await expect(satir(page, 'Eski haftanın işi')).toHaveCount(0);
   await expect(satir(page, 'Yarım kalan')).toContainText('10 dk çalışıldı');
   await esitlendi(page);
@@ -317,12 +349,13 @@ test('ortak Cumartesi 12.00’ye kadar biten, sonra yeni haftanın görevleri g�
     '2 – 9 Ocak 2027 (bu hafta)',
     '26 Aralık 2026 – 2 Ocak 2027',
   ]);
-  await gun(page, '3 Ocak').locator('summary').click();
-  await expect(gun(page, '3 Ocak').locator('.gorev-ad')).toHaveText(['Eski haftanın işi', 'Yarım kalan']);
-  await expect(gun(page, '3 Ocak')).not.toContainText('çalışıldı');
+  await gunSec(page, '3 Ocak Pazar');
+  await expect(gunluk(page).locator('.gorev-ad')).toHaveText(['Eski haftanın işi', 'Yarım kalan']);
+  await expect(gunluk(page)).not.toContainText('çalışıldı');
   // Eski hafta açılıp bakılabilir.
   await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('26 Aralık 2026 – 2 Ocak 2027');
-  await expect(gun(page, '2 Ocak')).toContainText('0 / 1 görev');
+  await gunSec(page, '2 Ocak Cumartesi');
+  await expect(gunluk(page).locator('.gorev-ad')).toHaveText(['Yarım kalan']);
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
 
@@ -341,15 +374,20 @@ test('düzenleme: çalışılan görev Ekstra kalır, tek gün yapıştırılın
 
   await programYaz(page, 'GÜN: 05.01.2027 Salı | en az 1 saat\n1 | AYT Fizik | Salı işi | 70 dk | 30 soru | Hedef | Ev');
   await expect(satir(page, 'Örnek test')).toBeVisible();
-  await gun(page, 'Salı').locator('summary').click();
-  await expect(gun(page, 'Salı')).toContainText('1 sa 10 dk · 30 soru');
-  await expect(haftalik(page).getByRole('region', { name: 'Kurallar' })).toBeVisible();
+  await gunSec(page, '5 Ocak Salı');
+  await expect(gunluk(page)).toContainText('1 sa 10 dk, 30 soru');
+  await satirAc(page, 'Kurallar ve kaynaklar');
+  await expect(bolum(page, 'Kurallar')).toBeVisible();
 
   await programYaz(page, PROGRAM.replaceAll('01.2027', '02.2027').replace('09.02', '06.02').replace('Pazartesi', 'Perşembe').replace('Salı |', 'Cuma |').replace('02.02.2027 -', '30.01.2027 -'));
   const secim = haftalik(page).getByRole('combobox', { name: 'Hafta' });
   await expect(secim).toHaveValue('2027-01-30_2027-02-06');
+  // Başka hafta, işi olan ilk günüyle açılır.
+  await expect(seciliGun(page)).toContainText('4Şubat Perşembe');
+  await expect(gunluk(page).getByRole('listitem')).toHaveCount(4);
   await secim.selectOption('2 – 9 Ocak 2027 (bu hafta)');
-  await expect(gun(page, 'Pazartesi')).toContainText('1 / 3 görev');
+  await expect(seciliGun(page)).toContainText('4Ocak Pazartesi');
+  await expect(gunluk(page).getByRole('listitem')).toHaveCount(3);
 
   await secim.selectOption('30 Ocak – 6 Şubat 2027');
   await esitlendi(page);
@@ -359,7 +397,8 @@ test('düzenleme: çalışılan görev Ekstra kalır, tek gün yapıştırılın
   await page.getByRole('button', { name: 'Bu haftayı sil' }).click();
   await page.getByRole('button', { name: 'Evet, sil' }).click();
   await expect(secim).toHaveCount(0);
-  await expect(gun(page, 'Pazartesi')).toContainText('1 / 3 görev');
+  await expect(gunluk(page).getByRole('listitem')).toHaveCount(3);
+  await expect(satir(page, 'Örnek test').getByRole('checkbox')).toBeChecked();
   await esitlendi(page);
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
@@ -372,8 +411,8 @@ test('tarif ve hafta sonucu kopyalanır', async ({ page, context }) => {
   await expect(page.getByText('Tarif kopyalandı.')).toBeVisible();
   expect(await pano()).toContain('sıra | ders | görev | tahmini dakika | hedef soru | tür | yer | not');
   await satir(page, 'Örnek test').getByRole('checkbox').click();
-  await expect(gun(page, 'Pazartesi')).toContainText('1 / 4 görev');
-  await page.getByRole('button', { name: "Haftayı Claude'a gönder" }).click();
+  await expect(seciliGun(page)).toContainText('3 işin 1’i bitti');
+  await page.getByRole('button', { name: 'Haftayı Claude’a gönder' }).click();
   await expect(page.getByText('Haftanın sonucu kopyalandı.')).toBeVisible();
   expect(await pano()).toContain('Yapıldı: TYT Matematik | Örnek test');
   // Tarayıcı izin vermezse yazı kutuda görünür.
@@ -403,7 +442,7 @@ test('internetsiz: görev çalışılır, işaretlenir, kapatıp açınca durur;
   await p.getByLabel('Bu çalışmada çözülen soru').fill('15');
   await p.getByRole('button', { name: 'Kaydet' }).click();
   await satir(p, 'Örnek tekrar').getByRole('checkbox').click();
-  await expect(satir(p, 'Örnek test')).toContainText('25 dk çalışıldı · 15 soru çözüldü');
+  await expect(satir(p, 'Örnek test')).toContainText('25 dk çalışıldı, 15 soru çözüldü');
 
   // Tablet, telefondaki emeği bilmeden iki görevi yazıdan çıkarır, birini değiştirir.
   await programYaz(tablet, (m) =>
@@ -419,7 +458,7 @@ test('internetsiz: görev çalışılır, işaretlenir, kapatıp açınca durur;
     // Emek kaybolmaz: ikisi de Ekstra olarak görünür.
     const ekstra = gunluk(c).getByRole('group', { name: 'Ekstra' });
     await expect(ekstra.getByRole('listitem')).toHaveCount(2);
-    await expect(ekstra).toContainText('25 dk çalışıldı · 15 soru çözüldü');
+    await expect(ekstra).toContainText('25 dk çalışıldı, 15 soru çözüldü');
     await expect(satir(c, 'Örnek tekrar').getByRole('checkbox')).toBeChecked();
     await expect(c.locator('.uyari')).toHaveCount(0);
   }
@@ -440,7 +479,7 @@ test('iki cihaz aynı programı değiştirirse ikincinin art arda yazdıkları k
   await esitlendi(page);
   await programYaz(tablet, (m) => m.replace('Salı işi | 50 dk', 'Salı işi | 55 dk'));
   await programYaz(tablet, (m) => m.replace('- Örnek kural', '- Tablette yazılan kural'));
-  await tablet.getByRole('button', { name: 'Örnek tekrar: Yarına taşı' }).click();
+  await yarinaTasi(tablet, 'Örnek tekrar');
   await expect(satir(tablet, 'Örnek tekrar')).toHaveCount(0);
   const t = await kapatAc(tablet, () => baglam.setOffline(false));
   await expect(t.getByRole('img', { name: 'uyarı var' })).toBeVisible({ timeout: 25_000 });
@@ -457,17 +496,18 @@ test('iki cihaz aynı programı değiştirirse ikincinin art arda yazdıkları k
   await expect(t.locator('.ozet')).toContainText('Değişecek (1): Salı işi');
   await kaydet(t);
   await expect(satir(t, 'Örnek test')).toContainText('40 soru');
-  await gun(t, 'Salı').locator('summary').click();
-  await expect(gun(t, 'Salı')).toContainText('55 dk');
+  await gunSec(t, '5 Ocak Salı');
+  await expect(satir(t, 'Salı işi')).toContainText('55 dk');
   await t.getByRole('button', { name: 'Yazıyı yeniden aç' }).click();
   await t.getByRole('button', { name: 'Özeti göster' }).click();
   await expect(t.locator('.ozet')).toContainText('Değişecek (1): KURALLAR');
   await kaydet(t);
-  await expect(haftalik(t).getByRole('region', { name: 'Kurallar' })).toContainText('Tablette yazılan kural');
+  await satirAc(t, 'Kurallar ve kaynaklar');
+  await expect(bolum(t, 'Kurallar')).toContainText('Tablette yazılan kural');
   await expect(t.locator('.uyari')).toHaveCount(0);
   await expect(satir(page, 'Örnek test')).toContainText('40 soru');
-  await gun(page, 'Salı').locator('summary').click();
-  await expect(gun(page, 'Salı')).toContainText('55 dk');
+  await gunSec(page, '5 Ocak Salı');
+  await expect(satir(page, 'Salı işi')).toContainText('55 dk');
   await baglam.close();
 });
 
@@ -484,8 +524,8 @@ test('yazı kutusu ya da düzeltme penceresi açıkken öbür cihazda olan iş k
   await expect(satir(page, 'Örnek test')).toContainText('20 dk çalışıldı');
   await page.getByLabel('Çözülen soru').fill('5');
   await page.getByRole('button', { name: 'Kaydet' }).click();
-  await expect(satir(page, 'Örnek test')).toContainText('20 dk çalışıldı · 5 soru çözüldü');
-  await expect(satir(tablet, 'Örnek test')).toContainText('20 dk çalışıldı · 5 soru çözüldü');
+  await expect(satir(page, 'Örnek test')).toContainText('20 dk çalışıldı, 5 soru çözüldü');
+  await expect(satir(tablet, 'Örnek test')).toContainText('20 dk çalışıldı, 5 soru çözüldü');
   await esitlendi(tablet);
 
   // Kutu açıkken hafta tablette silinir: yazının tamamı yeni hafta olur.
@@ -500,8 +540,10 @@ test('yazı kutusu ya da düzeltme penceresi açıkken öbür cihazda olan iş k
   await expect(page.locator('.ozet')).toContainText('5 görev');
   await kaydet(page);
   await expect(satir(tablet, 'Örnek test')).toBeVisible();
-  await expect(gun(tablet, 'Pazartesi')).toContainText('0 / 4 görev');
-  await expect(haftalik(tablet).getByRole('region', { name: 'Kurallar' })).toContainText('Örnek kural');
+  await expect(gunluk(tablet).getByRole('listitem')).toHaveCount(4);
+  await expect(seciliGun(tablet)).toContainText('3 işin hiçbiri bitmedi');
+  await satirAc(tablet, 'Kurallar ve kaynaklar');
+  await expect(bolum(tablet, 'Kurallar')).toContainText('Örnek kural');
   await esitlendi(page);
   await expect(page.locator('.uyari')).toHaveCount(0);
   await baglam.close();
@@ -523,8 +565,8 @@ test('aynı görevi iki cihaz da değiştirirse ikincinin yazdığı gösterilir
   await yaz(tablet, '35');
   await baglam.setOffline(false);
   const ret = tablet.locator('.uyari').filter({ hasText: 'Bu görevdeki değişiklik kaydedilemedi' });
-  await expect(ret).toContainText('Senin yazdığın: yapılmadı · 35 dk · 0 soru', { timeout: 25_000 });
-  await expect(ret).toContainText('Şu an kayıtlı olan: yapılmadı · 50 dk · 0 soru');
+  await expect(ret).toContainText('Senin yazdığın: yapılmadı, 35 dk, 0 soru', { timeout: 25_000 });
+  await expect(ret).toContainText('Şu an kayıtlı olan: yapılmadı, 50 dk, 0 soru');
   await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı');
   await ret.getByRole('button', { name: 'Görevi düzelt' }).click();
   await expect(tablet.getByLabel('Çalışılan dakika')).toHaveValue('50');
@@ -539,6 +581,9 @@ test('aynı görevi iki cihaz da değiştirirse ikincinin yazdığı gösterilir
 test('hafta bittikten sonra görülen ret, görevin şimdiki haliyle gösterilir', async ({ page, browser }) => {
   const eposta = await programliAc(page);
   await programYaz(page, 'HAFTA: 09.01.2027 - 16.01.2027\nGÜN: 10.01.2027\n1 | Fizik | Sonraki iş | 30 dk | - | Hedef | Ev');
+  // Kaydedilen hafta açılır; bu haftaya dönülür.
+  await expect(satir(page, 'Sonraki iş')).toBeVisible();
+  await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('2 – 9 Ocak 2027 (bu hafta)');
   await esitlendi(page);
   const { baglam, sayfa: tablet } = await ikinciCihaz(browser, eposta);
   await baglam.setOffline(true);
@@ -556,8 +601,8 @@ test('hafta bittikten sonra görülen ret, görevin şimdiki haliyle gösterilir
   await tablet.reload();
   await sekme(tablet, 'Haftalık Programım');
   await expect(satir(tablet, 'Sonraki iş')).toBeVisible();
-  await expect(ret).toContainText('Senin yazdığın: yapıldı · 0 dk · 0 soru');
-  await expect(ret).toContainText('Şu an kayıtlı olan: yapılmadı · 50 dk · 0 soru');
+  await expect(ret).toContainText('Senin yazdığın: yapıldı, 0 dk, 0 soru');
+  await expect(ret).toContainText('Şu an kayıtlı olan: yapılmadı, 50 dk, 0 soru');
   await expect(ret).not.toContainText('artık programda yok');
   // Geçmiş haftanın görevine eklenen dakika görevin kendi gününe yazılır.
   await ret.getByRole('button', { name: 'Görevi düzelt' }).click();

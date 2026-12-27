@@ -1,6 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-export function Pencere({ baslik, kapat, children }: { baslik: string; kapat: () => void; children: ReactNode }) {
+interface Ozellik {
+  baslik: string;
+  /** Ekranın tamamını kaplar, başlığının yanında "Kapat" durur. */
+  tam?: boolean;
+  kapat: () => void;
+  children: ReactNode;
+}
+
+export function Pencere({ baslik, tam = false, kapat, children }: Ozellik) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const p = ref.current!;
@@ -10,13 +18,21 @@ export function Pencere({ baslik, kapat, children }: { baslik: string; kapat: ()
   return (
     <dialog
       ref={ref}
+      className={tam ? 'tam' : undefined}
       aria-label={baslik}
       onCancel={(e) => {
         e.preventDefault();
         kapat();
       }}
     >
-      <h2>{baslik}</h2>
+      {tam ? (
+        <div className="tam-basi">
+          <h2>{baslik}</h2>
+          <button onClick={kapat}>Kapat</button>
+        </div>
+      ) : (
+        <h2>{baslik}</h2>
+      )}
       {children}
     </dialog>
   );

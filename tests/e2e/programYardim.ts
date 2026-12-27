@@ -27,7 +27,20 @@ KAYNAKLAR
 export const gunluk = (p: Page) => p.getByRole('region', { name: 'Günlük Hedeflerim' });
 export const haftalik = (p: Page) => p.getByRole('region', { name: 'Haftalık Program', exact: true });
 export const satir = (p: Page, ad: string) => gunluk(p).getByRole('listitem').filter({ hasText: ad });
-export const gun = (p: Page, ad: string) => haftalik(p).locator('details').filter({ hasText: ad });
+export const seciliGun = (p: Page) => p.getByRole('region', { name: 'Seçili gün' });
+/** Üstteki şeritten gün seçer: "5 Ocak Salı". İşleri "Günlük Hedeflerim"de görünür. */
+export const gunSec = (p: Page, ad: string) => seciliGun(p).getByRole('button', { name: ad }).click();
+/** Sayfanın altındaki kapalı satırı açar; açıksa dokunmaz. */
+export async function satirAc(p: Page, baslik: string) {
+  const s = p.locator('.kapali-satir > summary').filter({ hasText: baslik });
+  if (!(await s.evaluate((e) => (e.parentElement as HTMLDetailsElement).open))) await s.click();
+}
+export const bolum = (p: Page, ad: string) => p.getByRole('region', { name: ad, exact: true });
+/** Üç noktanın penceresinden. */
+export async function yarinaTasi(p: Page, ad: string) {
+  await p.getByRole('button', { name: `${ad}: Düzelt` }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Yarına taşı' }).click();
+}
 export const kutu = (p: Page) => p.getByLabel('Program yazısı');
 export const saat = (p: Page, ms: number) => p.clock.setFixedTime(ms);
 

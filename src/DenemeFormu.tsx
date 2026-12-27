@@ -25,6 +25,7 @@ import {
   type Sonuclar,
 } from './deneme';
 import type { Alan } from './dersler';
+import { Ok } from './Simge';
 
 /** `soru` yoksa sınavdaki sayı geçerlidir. */
 interface Satir {
@@ -175,9 +176,12 @@ export function DenemeFormu({ alan, eski, ilk, mevcut, kaydet, vazgec, kirliBild
           <p className="ders-sonucu soluk">
             {sonuc && (
               <>
-                Boş <b>{sonuc.b}</b>
-                <br />
-                Net <b>{netYaz(net(sonuc))}</b>
+                <span>
+                  Boş <b>{sonuc.b}</b>
+                </span>
+                <span>
+                  Net <b>{netYaz(net(sonuc))}</b>
+                </span>
               </>
             )}
           </p>
@@ -226,7 +230,10 @@ export function DenemeFormu({ alan, eski, ilk, mevcut, kaydet, vazgec, kirliBild
           {satir(ders)}
           {ders.altlar.length > 0 && (
             <details open={ders.altlar.some((a) => ilkForm.satirlar[a.id])}>
-              <summary>Alt dallar (istersen)</summary>
+              <summary>
+                Alt dallar (istersen)
+                <Ok />
+              </summary>
               {ders.altlar.map(satir)}
             </details>
           )}

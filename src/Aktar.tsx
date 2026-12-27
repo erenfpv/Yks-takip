@@ -61,7 +61,7 @@ export function Aktar({ alan, mevcut, internetGerek, kaydet }: Ozellik) {
                     `${netYaz(toplamNet(s.veri.sonuclar, sinavDersleri(sinavi(s.veri.tur), alan))!)} net`,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
               </p>
               {s.nedenler.map((n) => (
                 <p key={n} className="hata">

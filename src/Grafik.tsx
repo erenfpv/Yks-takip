@@ -15,11 +15,10 @@ interface CizgiOzelligi {
   /** Eskiden yeniye. En az bir nokta. */
   noktalar: Nokta[];
   yaz: (n: number) => string;
-  kucuk?: boolean;
 }
 
 /** Kutunun eni; ekran dönünce yeniden ölçülür. */
-function useGenislik(): [RefObject<HTMLDivElement | null>, number] {
+export function useGenislik(): [RefObject<HTMLDivElement | null>, number] {
   const kap = useRef<HTMLDivElement>(null);
   const [genislik, setGenislik] = useState(0);
   useLayoutEffect(() => {
@@ -32,60 +31,73 @@ function useGenislik(): [RefObject<HTMLDivElement | null>, number] {
   return [kap, genislik];
 }
 
-const UST = 10;
-const ALT = 24;
-const SAG = 10;
+const YUKSEKLIK = 164;
+const TABAN = 140;
+const KENAR = 22;
+/** Sayılar ve tarihler yan yana bundan sık yazılmaz. */
+const YAZI_ARALIGI = 46;
 
-/** Bir ölçünün denemeden denemeye gidişi. Dokunulan noktanın sayısı başlıkta yazar; dokunulmadıysa sonuncusu. */
-export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzelligi) {
+/**
+ * Bir ölçünün denemeden denemeye gidişi. Sayılar noktaların üstünde yazar; hepsi sığmazsa sonuncudan
+ * geriye doğru aralıklı yazılır. Dokunulan noktanın sayısı, tarihi ve adı başlıkta görünür.
+ */
+export function CizgiGrafik({ baslik, noktalar, yaz }: CizgiOzelligi) {
   const [kap, genislik] = useGenislik();
   const [secili, setSecili] = useState<string | null>(null);
 
   const bulunan = noktalar.findIndex((n) => n.id === secili);
   const sira = bulunan < 0 ? noktalar.length - 1 : bulunan;
-  const gosterilen = noktalar[sira]!;
   const son = noktalar.at(-1)!;
 
-  const yukseklik = kucuk ? 130 : 200;
-  const eksen = olcek(noktalar.map((n) => n.deger), kucuk ? 3 : 4);
-  const sol = 10 + Math.max(...eksen.cizgiler.map((c) => yaz(c).length)) * 7;
-  const en = Math.max(0, genislik - sol - SAG);
-  const boy = yukseklik - UST - ALT;
+  const degerler = noktalar.map((n) => n.deger);
+  const enAz = Math.min(...degerler);
+  const enCok = Math.max(...degerler);
+  // Tek denemede ya da hep aynı sonuçta çizgi ortada durur.
+  const pay = enCok > enAz ? (enCok - enAz) * 0.12 : 1;
+  const en = Math.max(0, genislik - 2 * KENAR);
   const aralik = noktalar.length > 1 ? en / (noktalar.length - 1) : 0;
-  const x = (i: number) => sol + (noktalar.length > 1 ? i * aralik : en / 2);
-  const y = (d: number) => UST + boy - ((d - eksen.alt) / (eksen.ust - eksen.alt)) * boy;
-  const yaricap = noktalar.length > 1 && aralik < 12 ? 2.5 : 4;
+  const x = (i: number) => KENAR + (noktalar.length > 1 ? i * aralik : en / 2);
+  const y = (d: number) => 136 - ((d - enAz + pay) / (enCok - enAz + 2 * pay)) * 118;
+  const yaricap = aralik > 0 && aralik < 12 ? 2.5 : 4.5;
   const yilli = noktalar[0]!.tarih.slice(0, 4) !== son.tarih.slice(0, 4);
   const eksenTarihi = (t: string) => tarihYaz(t, true) + (yilli ? ` ${t.slice(2, 4)}` : '');
 
+  const yazilan = new Set<number>([sira]);
+  const adim = aralik > 0 ? Math.max(1, Math.ceil((yilli ? YAZI_ARALIGI + 12 : YAZI_ARALIGI) / aralik)) : 1;
+  for (let i = noktalar.length - 1; i >= 0; i -= adim) if (Math.abs(i - sira) >= adim) yazilan.add(i);
+
   function sec(e: PointerEvent<SVGSVGElement>) {
-    const sagdan = e.clientX - e.currentTarget.getBoundingClientRect().left - sol;
+    const sagdan = e.clientX - e.currentTarget.getBoundingClientRect().left - KENAR;
     const i = aralik > 0 ? Math.round(sagdan / aralik) : 0;
     setSecili(noktalar[Math.min(noktalar.length - 1, Math.max(0, i))]!.id);
   }
 
   function tus(e: KeyboardEvent) {
-    const adim = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (adim === 0) return;
+    const yon = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (yon === 0) return;
     e.preventDefault();
-    setSecili(noktalar[Math.min(noktalar.length - 1, Math.max(0, sira + adim))]!.id);
+    setSecili(noktalar[Math.min(noktalar.length - 1, Math.max(0, sira + yon))]!.id);
   }
 
+  const cizgi = noktalar.map((n, i) => `${x(i)},${y(n.deger)}`).join(' ');
   return (
-    <figure className={kucuk ? 'grafik kucuk' : 'grafik'}>
+    <figure className="grafik">
       <figcaption>
         <span className="grafik-ad">{baslik}</span>
-        <strong>{yaz(gosterilen.deger)}</strong>
         <span className="soluk grafik-okuma" aria-live="polite">
-          {kucuk ? eksenTarihi(gosterilen.tarih) : tarihYaz(gosterilen.tarih)} · {gosterilen.ad}
-          {gosterilen.brans && ' (branş)'}
+          {bulunan >= 0 && (
+            <>
+              <b>{yaz(noktalar[sira]!.deger)}</b>, {tarihYaz(noktalar[sira]!.tarih)}, {noktalar[sira]!.ad}
+              {noktalar[sira]!.brans && ' (branş)'}
+            </>
+          )}
         </span>
       </figcaption>
-      <div ref={kap} style={{ height: yukseklik }}>
+      <div ref={kap} style={{ height: YUKSEKLIK }}>
         {genislik > 0 && (
           <svg
             width={genislik}
-            height={yukseklik}
+            height={YUKSEKLIK}
             role="img"
             aria-label={`${baslik}: ${noktalar.length} deneme, ilk ${yaz(noktalar[0]!.deger)}, son ${yaz(son.deger)}`}
             tabIndex={0}
@@ -95,49 +107,46 @@ export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzell
             onBlur={() => setSecili(null)}
             onKeyDown={tus}
           >
-            {eksen.cizgiler.map((c) => (
-              <g key={c}>
-                <line
-                  className={c === 0 && eksen.alt < 0 ? 'sifir' : 'izgara'}
-                  x1={sol}
-                  x2={sol + en}
-                  y1={y(c)}
-                  y2={y(c)}
-                />
-                <text x={sol - 6} y={y(c)} dy="0.35em" textAnchor="end">
-                  {yaz(c)}
-                </text>
-              </g>
-            ))}
-            {bulunan >= 0 && <line className="imlec" x1={x(sira)} x2={x(sira)} y1={UST} y2={UST + boy} />}
-            <polyline className="cizgi" points={noktalar.map((n, i) => `${x(i)},${y(n.deger)}`).join(' ')} />
+            <polygon className="alan" points={`${x(0)},${TABAN} ${cizgi} ${x(noktalar.length - 1)},${TABAN}`} />
+            {bulunan >= 0 && <line className="imlec" x1={x(sira)} x2={x(sira)} y1={y(noktalar[sira]!.deger)} y2={TABAN} />}
+            <polyline className="cizgi" points={cizgi} />
             {noktalar.map((n, i) => (
               <circle
                 key={n.id}
                 className={n.brans ? 'nokta brans' : 'nokta'}
                 cx={x(i)}
                 cy={y(n.deger)}
-                r={i === sira ? yaricap + 1.5 : yaricap}
+                r={i === bulunan ? yaricap + 1.5 : yaricap}
               />
             ))}
-            {noktalar.length > 1 ? (
-              <>
-                <text x={sol} y={yukseklik - 6}>
-                  {eksenTarihi(noktalar[0]!.tarih)}
+            {[...yazilan].map((i) => (
+              <g key={noktalar[i]!.id} textAnchor="middle">
+                <text className={i === sira ? 'deger-yazisi son' : 'deger-yazisi'} x={x(i)} y={y(noktalar[i]!.deger) - 11}>
+                  {yaz(noktalar[i]!.deger)}
                 </text>
-                <text x={sol + en} y={yukseklik - 6} textAnchor="end">
-                  {eksenTarihi(son.tarih)}
+                <text x={x(i)} y={160}>
+                  {eksenTarihi(noktalar[i]!.tarih)}
                 </text>
-              </>
-            ) : (
-              <text x={x(0)} y={yukseklik - 6} textAnchor="middle">
-                {eksenTarihi(son.tarih)}
-              </text>
-            )}
+              </g>
+            ))}
           </svg>
         )}
       </div>
     </figure>
+  );
+}
+
+/** Ders karesindeki küçük çizgi: yalnızca gidişi gösterir, sayısı yanında yazar. */
+export function MiniCizgi({ degerler }: { degerler: number[] }) {
+  const alt = Math.min(...degerler);
+  const boy = Math.max(...degerler) - alt || 1;
+  const y = (d: number) => (degerler.length > 1 ? 32 - ((d - alt) / boy) * 30 : 17);
+  const x = (i: number) => (degerler.length > 1 ? (60 * i) / (degerler.length - 1) : 60);
+  return (
+    <svg aria-hidden="true" width="62" height="38" viewBox="-4 -4 70 42">
+      <polyline points={degerler.map((d, i) => `${x(i)},${y(d)}`).join(' ')} />
+      <circle cx="60" cy={y(degerler.at(-1)!)} r="4" />
+    </svg>
   );
 }
 
@@ -157,7 +166,7 @@ export interface SutunGrubu {
 interface SutunOzelligi {
   baslik: string;
   /** `renk`: stil dosyasındaki sınıf. */
-  seriler: { ad: string; renk: 'mavi' | 'yesil' }[];
+  seriler: { ad: string; renk: 'gorev' | 'saat' }[];
   /** En az bir grup. Dokunulmadıysa sonuncusunun sayıları yazar. */
   gruplar: SutunGrubu[];
   yaz: (n: number) => string;
