@@ -82,7 +82,7 @@ export async function girisYap(p: Page, eposta: string) {
 export async function baslat(p: Page, bolum: 'TYT' | 'AYT', ders: string) {
   await p.getByRole('button', { name: bolum, exact: true }).click();
   await p.getByRole('button', { name: ders, exact: true }).click();
-  await p.getByRole('button', { name: `${bolum} ${ders} · Başlat` }).click();
+  await p.getByRole('button', { name: `Başlat ${bolum} ${ders}` }).click();
   await expect(p.getByRole('timer')).toBeVisible();
 }
 

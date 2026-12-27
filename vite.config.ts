@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => ({
       injectRegister: 'script-defer',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html}'],
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         // Yeni sürüm beklemeden devreye girer; açık ekran yenilenmez, sonraki açılışta görünür.
         skipWaiting: true,
         clientsClaim: true,
@@ -31,8 +31,9 @@ export default defineConfig(({ mode }) => ({
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#121412',
-        theme_color: '#121412',
+        // Ahududu; src/renk.ts
+        background_color: '#FBEFEF',
+        theme_color: '#FBEFEF',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

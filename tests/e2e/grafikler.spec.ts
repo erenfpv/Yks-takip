@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   DK,
   PAZARTESI,
-  gun,
+  bolum,
+  gunSec,
   gunluk,
   haftalik,
   ikinciCihaz,
@@ -10,6 +11,8 @@ import {
   programliAc,
   saat,
   satir,
+  satirAc,
+  yarinaTasi,
 } from './programYardim';
 import {
   baslat,
@@ -25,13 +28,13 @@ import {
 
 test.beforeAll(() => davetKodunuKur());
 
-const tablo = (p: Page) => haftalik(p).getByRole('table', { name: 'Skor tablosu' });
+const tablo = (p: Page) => p.getByRole('table', { name: 'Skor tablosu' });
 /** Hedef saat, çalışılan, Görev %, Saat %, soru, durum. */
 const skor = (p: Page, ad: string) => tablo(p).getByRole('row').filter({ has: p.getByRole('rowheader', { name: ad }) }).getByRole('cell');
-const haftaGrafigi = (p: Page) => haftalik(p).locator('.sutun-grafik');
-const yol = (p: Page) => p.getByRole('region', { name: 'Yol Haritası' });
+const haftaGrafigi = (p: Page) => p.locator('.sutun-grafik').first();
+const yol = (p: Page) => bolum(p, 'Yol Haritası');
 const adim = (p: Page, ad: string) => yol(p).getByRole('listitem').filter({ hasText: ad });
-const karsilastir = (p: Page) => p.getByRole('region', { name: 'Haftaları Karşılaştır' });
+const karsilastir = (p: Page) => bolum(p, 'Haftaları Karşılaştır');
 const kronometreyle = async (p: Page, dk: number, simdi: number) => {
   await sekme(p, 'Kronometre');
   await baslat(p, 'TYT', 'Fizik');
@@ -40,6 +43,7 @@ const kronometreyle = async (p: Page, dk: number, simdi: number) => {
   await sekme(p, 'Haftalık Programım');
 };
 async function adimEkle(p: Page, metin: string, grup = '', bitis = '', not = '') {
+  await satirAc(p, 'Yol Haritası');
   await yol(p).getByRole('button', { name: 'Adım ekle' }).click();
   await p.getByRole('textbox', { name: 'Adım' }).fill(metin);
   await p.getByLabel('Grup').fill(grup);
@@ -57,6 +61,8 @@ async function elleYaz(p: Page, ad: string, dk: string, soru: string) {
 test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, plansız gün, eksik gün', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await programliAc(page);
+  await satirAc(page, 'Görev ve saat grafiği');
+  await satirAc(page, 'Skor tablosu');
   // Plan 145 dk (Yetişirse girmez), hedef soru 25.
   await expect(skor(page, 'Pazartesi')).toHaveText(['2 sa 25 dk', '0 dk', '%0', '%0', '0 / 25', 'Bugün']);
   await expect(skor(page, 'Hafta')).toHaveText(['3 sa 15 dk', '0 dk', '%0', '%0', '0 / 45', '—']);
@@ -67,7 +73,7 @@ test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, 
   // Kronometre sekmesindeki çalışma Saat %'ye girer, Görev %'ye girmez.
   await kronometreyle(page, 30, PAZARTESI);
   await expect(skor(page, 'Pazartesi')).toHaveText(['2 sa 25 dk', '1 sa 20 dk', '%31', '%55', '20 / 25', 'Bugün']);
-  await expect(haftalik(page)).toContainText('Göreve bağlı olmayan çalışma: 30 dk.');
+  await expect(page.getByText('Göreve bağlı olmayan çalışma: 30 dk.')).toBeVisible();
   await expect(page.locator('.gorev-emek').first()).toContainText('50 dk çalışıldı');
 
   // Dokunulan günün sayıları grafiğin başlığında yazar; dokunulmadıysa haftanınki.
@@ -85,6 +91,9 @@ test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, 
   await saat(page, carsamba);
   await page.reload();
   await kronometreyle(page, 25, carsamba);
+  await satirAc(page, 'Görev ve saat grafiği');
+  await expect(page.locator('.kapali-satir > summary').filter({ hasText: 'Skor tablosu' })).toContainText('2 gün eksik');
+  await satirAc(page, 'Skor tablosu');
   await expect(skor(page, 'Çarşamba')).toHaveText(['—', '25 dkEkstra', '—', '—', '—', 'Bugün']);
   await expect(skor(page, 'Pazartesi').last()).toHaveText('Eksik');
   await expect(tablo(page).locator('tr.eksik')).toHaveCount(2);
@@ -93,7 +102,7 @@ test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, 
   await expect(skor(page, 'Hafta')).toHaveText(['3 sa 15 dk', '1 sa 45 dk', '%23', '%54', '20 / 45', '—']);
 
   // Salı'nın işi Çarşamba yapılınca plan Salı'da kalır, emek Çarşamba'ya girer.
-  await gun(page, 'Salı').locator('summary').click();
+  await gunSec(page, '5 Ocak Salı');
   await elleYaz(page, 'Salı işi', '40', '10');
   await expect(skor(page, 'Salı').nth(1)).toHaveText('0 dk');
   await expect(skor(page, 'Çarşamba')).toHaveText(['—', '1 sa 5 dkEkstra', '—', '—', '10', 'Bugün']);
@@ -105,15 +114,18 @@ test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, 
 
 test('hedef çizgisi değiştirilir, öbür cihazda da aynıdır', async ({ page, browser }) => {
   const eposta = await programliAc(page);
+  await satirAc(page, 'Görev ve saat grafiği');
   await page.getByRole('button', { name: 'Hedef çizgisini değiştir' }).click();
-  await page.getByLabel('Yüzde').fill('250');
+  await page.getByRole('dialog').getByLabel('Yüzde').fill('250');
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('1 ile 200 arasında');
-  await page.getByLabel('Yüzde').fill('70');
+  await page.getByRole('dialog').getByLabel('Yüzde').fill('70');
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(haftaGrafigi(page)).toContainText('Hedef %70');
   await esitlendi(page);
   const { baglam, sayfa: tablet } = await ikinciCihaz(browser, eposta);
+  await expect(tablet.locator('.kapali-satir').first()).toContainText('Hedef %70');
+  await satirAc(tablet, 'Görev ve saat grafiği');
   await expect(haftaGrafigi(tablet)).toContainText('Hedef %70');
   await baglam.close();
 });
@@ -132,13 +144,17 @@ GÜN: 02.01.2027
   );
   await programYaz(page, 'HAFTA: 02.01.2027 - 09.01.2027\nGÜN: 02.01.2027\n1 | Fizik | Yeni iş | 40 dk | - | Hedef | Ev');
   await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('26 Aralık 2026 – 2 Ocak 2027 (bu hafta)');
+  await satirAc(page, 'Skor tablosu');
   await elleYaz(page, 'Yarım kalan', '10', '3');
   await expect(skor(page, 'Hafta')).toHaveText(['1 sa 30 dk', '10 dk', '%0', '%11', '3 / 15', '—']);
-  await page.getByRole('button', { name: 'Yarım kalan: Yarına taşı' }).click();
+  await yarinaTasi(page, 'Yarım kalan');
   // Emek burada kalır, planı yeni haftaya geçer.
   await expect(gunluk(page).getByRole('group', { name: 'Ekstra' })).toContainText('Yarım kalan');
-  await expect(satir(page, 'Yarım kalan')).toContainText('10 dk çalışıldı · 3 soru çözüldü');
-  await expect(page.getByRole('button', { name: 'Yarım kalan: Yarına taşı' })).toHaveCount(0);
+  await expect(satir(page, 'Yarım kalan')).toContainText('10 dk çalışıldı, 3 soru çözüldü');
+  // İkinci kez taşınmaz.
+  await page.getByRole('button', { name: 'Yarım kalan: Düzelt' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Yarına taşı' })).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await expect(skor(page, 'Hafta')).toHaveText(['30 dk', '10 dk', '%0', '%33', '3 / 5', '—']);
 
   await kronometreyle(page, 20, sabah);
@@ -147,6 +163,7 @@ GÜN: 02.01.2027
   await page.reload();
   await kronometreyle(page, 45, ogleden);
   await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('26 Aralık 2026 – 2 Ocak 2027');
+  await satirAc(page, 'Skor tablosu');
   await expect(skor(page, 'Hafta')).toHaveText(['30 dk', '30 dk', '%0', '%100', '3 / 5', '—']);
   await haftalik(page).getByRole('combobox', { name: 'Hafta' }).selectOption('2 – 9 Ocak 2027 (bu hafta)');
   await expect(skor(page, 'Cumartesi')).toHaveText(['40 dk', '45 dk', '%0', '%113', '—', 'Bugün']);
@@ -163,14 +180,16 @@ test('hafta silinip başka tarihle açılınca kronometre çalışması grafikte
   await saat(page, PAZARTESI + 40 * DK);
   await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
   await page.getByRole('button', { name: 'Soru çözmedim' }).click();
+  await satirAc(page, 'Skor tablosu');
   await expect(skor(page, 'Pazartesi').nth(1)).toHaveText('40 dk');
   await esitlendi(page);
   await page.getByRole('button', { name: 'Bu haftayı sil' }).click();
   await page.getByRole('button', { name: 'Evet, sil' }).click();
   await expect(page.getByText('Bugün için program yok.')).toBeVisible();
   await programYaz(page, 'HAFTA: 03.01.2027 - 09.01.2027\nGÜN: 04.01.2027\n1 | Fizik | Yeni iş | 80 dk | - | Hedef | Ev');
+  await satirAc(page, 'Skor tablosu');
   await expect(skor(page, 'Pazartesi')).toHaveText(['1 sa 20 dk', '40 dk', '%0', '%50', '—', 'Bugün']);
-  await expect(haftalik(page)).toContainText('Göreve bağlı olmayan çalışma: 40 dk.');
+  await expect(page.getByText('Göreve bağlı olmayan çalışma: 40 dk.')).toBeVisible();
   await sekme(page, 'Kronometre');
   await expect(satirlar(page)).toHaveCount(1);
 });
@@ -181,6 +200,7 @@ test('yol haritası: adımlar topluca eklenir, işaretlenir, düzeltilir, silini
   await programliAc(page);
   await esitlendi(page);
   await cevrimdisiHazir(page);
+  await satirAc(page, 'Yol Haritası');
   await yol(page).getByRole('button', { name: 'Adım ekle' }).click();
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Adımı yaz.');
@@ -196,15 +216,15 @@ test('yol haritası: adımlar topluca eklenir, işaretlenir, düzeltilir, silini
 
   await adimEkle(page, '- Örnek test 1\n- Örnek test 2\n\n- Örnek test 3', '1. hafta', '2027-01-10', 'iki tur');
   await adimEkle(page, 'Örnek test 4', '2. hafta');
-  await expect(yol(page)).toContainText('%0 bitti · 0 / 4 adım');
+  await expect(yol(page)).toContainText('%0 bitti, 0 / 4 adım');
   await expect(adim(page, 'Örnek test 1')).toContainText('Bitiş: 10 Ocak 2027');
   await expect(adim(page, 'Örnek test 1')).toContainText('iki tur');
   await esitlendi(page);
 
   await page.context().setOffline(true);
   await adim(page, 'Örnek test 2').getByRole('checkbox').click();
-  await expect(yol(page)).toContainText('%25 bitti · 1 / 4 adım');
-  await expect(yol(page).locator('summary')).toHaveText([/1\. hafta\s*1 \/ 3 · %33/, /2\. hafta\s*0 \/ 1 · %0/]);
+  await expect(yol(page)).toContainText('%25 bitti, 1 / 4 adım');
+  await expect(yol(page).locator('summary')).toHaveText([/1\. hafta\s*1 \/ 3, %33/, /2\. hafta\s*0 \/ 1, %0/]);
   await page.getByRole('button', { name: 'Örnek test 4: Düzelt' }).click();
   await page.getByRole('textbox', { name: 'Adım' }).fill('Örnek deneme');
   await page.getByLabel('Grup').fill('1. Hafta');
@@ -213,10 +233,12 @@ test('yol haritası: adımlar topluca eklenir, işaretlenir, düzeltilir, silini
   await page.getByRole('button', { name: 'Örnek test 3: Düzelt' }).click();
   await page.getByRole('button', { name: 'Adımı sil' }).click();
   await page.getByRole('button', { name: 'Evet, sil' }).click();
-  await expect(yol(page)).toContainText('%33 bitti · 1 / 3 adım');
+  await expect(yol(page)).toContainText('%33 bitti, 1 / 3 adım');
   const p = await kapatAc(page);
   await sekme(p, 'Haftalık Programım');
-  await expect(yol(p)).toContainText('%33 bitti · 1 / 3 adım');
+  await expect(p.locator('.kapali-satir > summary').filter({ hasText: 'Yol Haritası' })).toContainText('%33');
+  await satirAc(p, 'Yol Haritası');
+  await expect(yol(p)).toContainText('%33 bitti, 1 / 3 adım');
   await p.context().setOffline(false);
   await esitlendi(p);
   await expect(yol(p).locator('.gorev-ad')).toHaveText(['Örnek test 1', 'Örnek test 2', 'Örnek deneme']);
@@ -236,6 +258,8 @@ test('uygulama silmenin tam ortasında kapanırsa silme sonra tamamlanır, boş 
   for (const say of kalan) await expect.poll(say, { timeout: 25_000 }).toBe(0);
   await esitlendi(p);
   await sekme(p, 'Haftalık Programım');
+  await satirAc(p, 'Yol Haritası');
+  await satirAc(p, 'Skor tablosu');
   await expect(yol(p)).toContainText('Henüz adım yok');
   await expect(skor(p, 'Pazartesi').nth(1)).toHaveText('0 dk');
   await expect(p.locator('.uyari')).toHaveCount(0);
@@ -249,6 +273,7 @@ test('aynı adımı iki cihaz değiştirirse yalnız dokunulan alan yeniden uygu
   await adimEkle(page, 'Örnek adım\nSilinecek adım', '', '2027-01-10');
   await esitlendi(page);
   const { baglam, sayfa: tablet } = await ikinciCihaz(browser, eposta);
+  await satirAc(tablet, 'Yol Haritası');
   await expect(adim(tablet, 'Örnek adım')).toBeVisible();
   await baglam.setOffline(true);
 
@@ -299,6 +324,7 @@ test('aynı adımı iki cihaz değiştirirse yalnız dokunulan alan yeniden uygu
 
 test('haftalar karşılaştırılır: toplam saat ve Görev %, daha eskiler istenince', async ({ page }) => {
   await programliAc(page);
+  await satirAc(page, 'Haftaları karşılaştır');
   await expect(karsilastir(page)).toContainText('İkinci haftan başlayınca');
   // Pazar'dan Cumartesi'ye, dokuz eski hafta ve henüz başlamamış bir hafta.
   const tarih = (gun: number) =>
@@ -310,12 +336,11 @@ test('haftalar karşılaştırılır: toplam saat ve Görev %, daha eskiler iste
     );
     if (n > -2) continue;
     // Eski haftanın işi sonradan işaretlenir ve dakikası yazılır: kendi gününe girer.
-    await haftalik(page).locator('details').first().locator('summary').click();
     await elleYaz(page, `İş ${n}`, String(n * -10), '0');
-    if (n % 2 === 0) await haftalik(page).getByRole('checkbox', { name: `İş ${n}` }).click();
+    if (n % 2 === 0) await satir(page, `İş ${n}`).getByRole('checkbox').click();
   }
   const [saatler, gorev] = [karsilastir(page).locator('.sutun-grafik').nth(0), karsilastir(page).locator('.sutun-grafik').nth(1)];
-  await karsilastir(page).scrollIntoViewIfNeeded();
+  await satirAc(page, 'Haftaları karşılaştır');
   await expect(saatler).toContainText('2 – 9 Ocak 2027 (sürüyor)');
   const etiket = (g: typeof saatler) => g.getByRole('img').getAttribute('aria-label');
   expect(await etiket(saatler)).toContain('20 – 26 Aralık 2026, Çalışılan 20 dk');

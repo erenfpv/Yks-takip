@@ -18,6 +18,7 @@ import { adAnahtari, tarihGecerli, tarihYaz } from './deneme';
 import { reddiKapat, type AdimGirdisi } from './gunluk';
 import { useTekSefer, type YolDurumu } from './kancalar';
 import { Pencere } from './Pencere';
+import { Ok } from './Simge';
 
 /** Uzun işlerin adımları. Haftalara bağlı değildir. */
 export function YolHaritasi({ uid, yol, cevrimici }: { uid: string; yol: YolDurumu; cevrimici: boolean }) {
@@ -30,21 +31,7 @@ export function YolHaritasi({ uid, yol, cevrimici }: { uid: string; yol: YolDuru
 
   return (
     <section className="sutun" aria-label="Yol Haritası">
-      <div className="bolum-basi">
-        <h2>Yol Haritası</h2>
-        <p className="soluk">Uzun işlerin adımları. Haftalar değişse de burada durur.</p>
-      </div>
-      {yol.hata && (
-        <div className="kutu uyari" role="alert">
-          <h3>Yol haritasına ulaşılamadı</h3>
-          <p>
-            Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir. Yapıştırıp yayınladıktan bir dakika
-            sonra yeniden dene. O zamana kadar hedef çizgisi de değiştirilemez; program, grafikler ve kronometre bundan
-            etkilenmez.
-          </p>
-          <button onClick={yol.yenidenDene}>Yeniden dene</button>
-        </div>
-      )}
+      <p className="soluk">Uzun işlerin adımları. Haftalar değişse de burada durur.</p>
       {!kapali && t.hepsi === 0 && (
         <p className="soluk">
           {yol.onbellekten && !cevrimici
@@ -53,12 +40,9 @@ export function YolHaritasi({ uid, yol, cevrimici }: { uid: string; yol: YolDuru
         </p>
       )}
       {t.hepsi > 0 && (
-        <div className="kutu yol-toplami">
+        <div className="yol-toplami">
           <p>
-            <strong>%{Math.round(t.yuzde)}</strong> bitti{' '}
-            <span className="soluk">
-              · {t.biten} / {t.hepsi} adım
-            </span>
+            <strong>%{Math.round(t.yuzde)}</strong> bitti, {t.biten} / {t.hepsi} adım
           </p>
           <div className="cubuklar" aria-hidden="true">
             <div className="kanal">
@@ -67,7 +51,7 @@ export function YolHaritasi({ uid, yol, cevrimici }: { uid: string; yol: YolDuru
           </div>
         </div>
       )}
-      <div className="gunler">
+      <div className="adim-gruplari">
         {gruplar.map((g) => (
           <Grup key={adAnahtari(g.ad)} uid={uid} grup={g} kapali={kapali} duzelt={setAcik} />
         ))}
@@ -90,6 +74,26 @@ export function YolHaritasi({ uid, yol, cevrimici }: { uid: string; yol: YolDuru
   );
 }
 
+/** Kapalı satırın sağında yazan: "%38" */
+export function yolBilgisi(yol: YolDurumu): string | null {
+  const t = bitenler(yol.adimlar ?? []);
+  return t.hepsi > 0 ? `%${Math.round(t.yuzde)}` : null;
+}
+
+/** Kapalı satırda gizli kalmasın diye sayfanın üstünde durur. */
+export function YolHatasi({ yol }: { yol: YolDurumu }) {
+  return (
+    <div className="kutu uyari" role="alert">
+      <h2>Yol haritasına ulaşılamadı</h2>
+      <p>
+        Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir. Yapıştırıp yayınladıktan bir dakika sonra
+        yeniden dene. O zamana kadar hedef çizgisi de değiştirilemez; program, grafikler ve kronometre bundan etkilenmez.
+      </p>
+      <button onClick={yol.yenidenDene}>Yeniden dene</button>
+    </div>
+  );
+}
+
 function Grup({
   uid,
   grup,
@@ -105,12 +109,13 @@ function Grup({
   // Biten grup kapalı gelir; son adım işaretlenince kendiliğinden kapanmaz.
   const [acik] = useState(biten < hepsi);
   return (
-    <details className="kutu" open={acik}>
+    <details open={acik}>
       <summary>
         <span>{grup.ad || 'Grupsuz'}</span>
         <span className="soluk">
-          {biten} / {hepsi} · %{Math.round(yuzde)}
+          {biten} / {hepsi}, %{Math.round(yuzde)}
         </span>
+        <Ok />
       </summary>
       <ul className="gorevler">
         {grup.adimlar.map((a) => (
@@ -134,7 +139,7 @@ function AdimSatiri({
 }) {
   const [mesgul, calistir] = useTekSefer(a.surum);
   return (
-    <li className={a.bitti ? 'yapildi' : undefined}>
+    <li>
       <label className="isaretle">
         <input
           type="checkbox"
@@ -146,10 +151,10 @@ function AdimSatiri({
       </label>
       <div className="gorev-govde">
         <p className="gorev-ad">{a.ad}</p>
-        {a.bitis && <p className="soluk">Bitiş: {tarihYaz(a.bitis)}</p>}
-        {a.not && <p className="soluk">{a.not}</p>}
+        {a.bitis && <p className="gorev-bilgi">Bitiş: {tarihYaz(a.bitis)}</p>}
+        {a.not && <p className="gorev-bilgi">{a.not}</p>}
       </div>
-      <button className="yazi-dugme alti-cizili" aria-label={`${a.ad}: Düzelt`} disabled={kapali} onClick={() => duzelt(a)}>
+      <button className="kucuk-dugme" aria-label={`${a.ad}: Düzelt`} disabled={kapali} onClick={() => duzelt(a)}>
         Düzelt
       </button>
     </li>

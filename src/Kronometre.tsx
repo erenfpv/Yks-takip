@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { bolumler, dersAdi, type Alan } from './dersler';
 import { Duzenle } from './Duzenle';
 import { useSimdi } from './kancalar';
+import { saatte } from './ek';
 import { baslat, durdur, onayla } from './oturumlar';
+import { dersRengi } from './ortakDers';
+import { Oynat, Tik } from './Simge';
 import {
   ONAY_SINIRI,
   gunAdi,
@@ -22,24 +25,27 @@ export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
   const bolum = liste[bolumNo]!;
 
   return (
-    <div className="kutu">
-      <h2>Ne çalışacaksın?</h2>
-      <div className="sekmeler">
-        {liste.map((b, i) => (
-          <button key={b.ad} aria-pressed={i === bolumNo} onClick={() => setBolumNo(i)}>
-            {b.ad}
-          </button>
-        ))}
+    <div className="kutu secici">
+      <div className="kart-basi">
+        <h2>Ne çalışacaksın?</h2>
+        <div className="sekmeler">
+          {liste.map((b, i) => (
+            <button key={b.ad} aria-pressed={i === bolumNo} onClick={() => setBolumNo(i)}>
+              {b.ad}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="secenekler">
         {bolum.dersler.map((d) => (
-          <button key={d.id} aria-pressed={d.id === dersId} onClick={() => setDersId(d.id)}>
+          <button key={d.id} className={dersRengi(d.ad)} aria-pressed={d.id === dersId} onClick={() => setDersId(d.id)}>
             {d.ad}
+            <Tik />
           </button>
         ))}
       </div>
       <button
-        className="ana-dugme"
+        className="ana-dugme baslat-buyuk"
         disabled={!dersId || basladi}
         onClick={() => {
           if (!dersId) return;
@@ -47,7 +53,13 @@ export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
           void baslat(uid, dersId).then((oldu) => oldu || setBasladi(false));
         }}
       >
-        {dersId ? `${dersAdi(dersId)} · Başlat` : 'Önce ders seç'}
+        {dersId ? (
+          <>
+            <Oynat /> Başlat <span>{dersAdi(dersId)}</span>
+          </>
+        ) : (
+          'Önce ders seç'
+        )}
       </button>
     </div>
   );
@@ -87,18 +99,32 @@ export function Calisan({
 }) {
   const simdi = useSimdi(1000);
   const gecen = simdi - oturum.baslangic;
+  const sayac = sayacYaz(gecen);
+  const gun = gunAdi(oturum.baslangic, simdi);
 
   return (
-    <div className="kutu calisan">
+    <div className="calisan">
       <h2>{dersAdi(oturum.dersId)}</h2>
-      {gorevAdi && <p>{gorevAdi}</p>}
-      <div className="sayac" role="timer">
-        {sayacYaz(gecen)}
+      {gorevAdi && <p className="soluk calisan-gorevi">{gorevAdi}</p>}
+      <div className="sayac-alani">
+        <div className={sayac.length > 7 ? 'sayac uzun' : 'sayac'} role="timer">
+          <span className="dev">{sayac.slice(0, -3)}</span>
+          <span className="gizli-yazi">:</span>
+          <span className="dev saniye">{sayac.slice(-2)}</span>
+        </div>
+        <p className="basladi">
+          {gun !== 'Bugün' && (
+            <>
+              {gun}
+              <br />
+            </>
+          )}
+          {saatte(saatYaz(oturum.baslangic))}
+          <br />
+          başladın
+        </p>
       </div>
-      <p className="soluk">
-        Başlangıç: {gunAdi(oturum.baslangic, simdi)} {saatYaz(oturum.baslangic)}
-        {gecen > ONAY_SINIRI && '. 3 saati geçti; durdurunca süreyi sana soracağım.'}
-      </p>
+      {gecen > ONAY_SINIRI && <p className="soluk">3 saati geçti; durdurunca süreyi sana soracağım.</p>}
       <DurdurDugmesi uid={uid} oturum={oturum} tamamlandi={tamamlandi} />
     </div>
   );
@@ -126,7 +152,7 @@ export function OnayKarti({
     <div className="kutu uyari">
       <h2>Bu süre doğru mu?</h2>
       <p>
-        {dersAdi(o.dersId)} · {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)} – {saatYaz(bitis)}
+        {dersAdi(o.dersId)}, {gunAdi(o.baslangic, simdi)} {saatYaz(o.baslangic)} – {saatYaz(bitis)}
       </p>
       {bitis >= o.baslangic && <p className="buyuk">{sureYaz(bitis - o.baslangic)}</p>}
       <p className="soluk">

@@ -150,7 +150,7 @@ function OzetKutusu({ d, baskaHafta, program }: { d: Degisiklik; baskaHafta: boo
     <div className="kutu ozet" role="status">
       <h3>{haftaYaz(d.yeni)}</h3>
       <p>
-        <b>{o.gun}</b> gün · <b>{o.gorev}</b> görev · <b>{dkYaz(o.dakika)}</b> · <b>{o.soru}</b> soru
+        <b>{o.gun}</b> gün, <b>{o.gorev}</b> görev, <b>{dkYaz(o.dakika)}</b>, <b>{o.soru}</b> soru
       </p>
       {!d.eski && <p className="bilgi">Yeni hafta açılacak. Öbür haftalar olduğu gibi kalır.</p>}
       {baskaHafta && <p className="ikaz">Bu hafta zaten var; onun programı değişecek.</p>}

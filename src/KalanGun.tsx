@@ -6,20 +6,24 @@ const TYT_GUNU = '2027-06-19';
 const IKINCI_GUN = '2027-06-20';
 
 export function KalanGun({ alan, simdi }: { alan: Alan; simdi: number }) {
+  const tyt = kalanGun(TYT_GUNU, simdi);
   return (
-    <div className="kalan">
-      <Sinav ad="TYT" tarih="19 Haziran 2027" gun={kalanGun(TYT_GUNU, simdi)} />
-      <Sinav ad={alan === 'dil' ? 'YDT' : 'AYT'} tarih="20 Haziran 2027" gun={kalanGun(IKINCI_GUN, simdi)} />
-    </div>
+    <section className="ust-kart kalan" aria-label="Sınava kalan gün">
+      <div className="sinav">
+        <span className={tyt > 0 ? 'dev' : 'dev sozcuk'}>{tyt > 0 ? tyt : gunSozu(tyt)}</span>
+        <span>
+          {tyt > 0 && 'gün kaldı'}
+          <span className="soluk">TYT, 19 Haziran</span>
+        </span>
+      </div>
+      <div className="sinav">
+        <span>
+          {gunSozu(kalanGun(IKINCI_GUN, simdi))}
+          <span className="soluk">{alan === 'dil' ? 'YDT' : 'AYT'}, 20 Haziran</span>
+        </span>
+      </div>
+    </section>
   );
 }
 
-function Sinav({ ad, tarih, gun }: { ad: string; tarih: string; gun: number }) {
-  return (
-    <div className="sinav">
-      <span className="sinav-ad">{ad}</span>
-      <span className="sinav-gun">{gun > 0 ? `${gun} gün` : gun === 0 ? 'Bugün' : 'Yapıldı'}</span>
-      <span className="soluk">{tarih}</span>
-    </div>
-  );
-}
+const gunSozu = (gun: number) => (gun > 0 ? `${gun} gün` : gun === 0 ? 'Bugün' : 'Yapıldı');

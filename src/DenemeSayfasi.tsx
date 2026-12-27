@@ -39,8 +39,8 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
       <section className="kutu deneme-basi">
         <h2>{d.ad}</h2>
         <p className="soluk">
-          {turAdi(d.tur, alan)} · {tarihYaz(d.tarih)}
-          {d.sure !== null && ` · ${d.sure} dakika`}
+          {turAdi(d.tur, alan)}, {tarihYaz(d.tarih)}
+          {d.sure !== null && `, ${d.sure} dakika`}
         </p>
         <p>
           <span className="buyuk">{toplam === null ? '–' : netYaz(toplam)}</span> toplam net

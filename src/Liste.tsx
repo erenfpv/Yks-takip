@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dersAdi, type Alan } from './dersler';
 import { Duzenle } from './Duzenle';
+import { dersRengi } from './ortakDers';
 import type { Birlikte } from './oturumlar';
 import { dakikaYaz, gunAdi, gunlereAyir, saatYaz, sureYaz, type Oturum } from './sure';
 
@@ -24,12 +25,12 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFa
 
   return (
     <div className="liste">
-      <h2>Kayıtlar</h2>
+      <h2 className="gizli-yazi">Kayıtlar</h2>
       {oturumlar !== null && gunler.length === 0 && !dahaVar && (
-        <p className="soluk">Henüz kayıt yok. Dersini seçip başlat; durdurunca burada görünür.</p>
+        <p className="kutu soluk">Henüz kayıt yok. Dersini seçip başlat; durdurunca burada görünür.</p>
       )}
       {gunler.map((g, i) => (
-        <section key={g.no}>
+        <section key={g.no} className="kutu gun-karti">
           <h3>
             <span>{gunAdi(g.kayitlar[0]!.baslangic, simdi)}</span>
             {/* Günün kalanı henüz gelmemiş olabilir; eksik toplam yazma. */}
@@ -39,12 +40,14 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFa
             {g.kayitlar.map((o) => (
               <li key={o.id}>
                 <button onClick={() => setSecili(o)} aria-label={`${dersAdi(o.dersId)}, ${sureYaz(o.bitis! - o.baslangic)}, düzelt`}>
-                  <span className="kayit-ders">{dersAdi(o.dersId)}</span>
-                  <span className="kayit-sure">{sureYaz(o.bitis! - o.baslangic)}</span>
-                  <span className="soluk">
-                    {saatYaz(o.baslangic)} – {saatYaz(o.bitis!)}
+                  <span className={`nokta-isareti ${dersRengi(dersAdi(o.dersId))}`} />
+                  <span className="kayit-ders">
+                    {dersAdi(o.dersId)}{' '}
+                    <span className="soluk">
+                      {saatYaz(o.baslangic)} – {saatYaz(o.bitis!)}
+                    </span>
                   </span>
-                  <span className="soluk duzelt">Düzelt</span>
+                  <span className="kayit-sure">{sureYaz(o.bitis! - o.baslangic)}</span>
                 </button>
               </li>
             ))}

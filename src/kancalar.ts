@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { Adim } from './adim';
 import { adimlariDinle, hedefiDinle } from './adimlar';
 import { dinle, oku, type Girdi } from './gunluk';
@@ -56,6 +56,50 @@ export function useCevrimici(): boolean {
     },
     () => navigator.onLine,
   );
+}
+
+/** Ekran bu ölçüde mi? Örnek: `(min-width: 700px)` */
+export function useEkran(olcu: string): boolean {
+  return useSyncExternalStore(
+    (degisti) => {
+      const m = matchMedia(olcu);
+      m.addEventListener('change', degisti);
+      return () => m.removeEventListener('change', degisti);
+    },
+    () => matchMedia(olcu).matches,
+  );
+}
+
+/** Parça ekrana ilk yaklaştığında true olur, öyle kalır. */
+export function useYaklasti(parca: RefObject<HTMLElement | null>): boolean {
+  const [yaklasti, setYaklasti] = useState(false);
+  useEffect(() => {
+    if (yaklasti || !parca.current) return;
+    const izleyici = new IntersectionObserver(([g]) => g!.isIntersecting && setYaklasti(true), { rootMargin: '300px' });
+    izleyici.observe(parca.current);
+    return () => izleyici.disconnect();
+  }, [parca, yaklasti]);
+  return yaklasti;
+}
+
+/** Sunucunun cevabı bu kadar beklenir; gelmezse cihazdaki kopyanın eksik olabileceği yazılır. */
+const TAZE_BEKLEME = 3000;
+
+/**
+ * Yalnızca cihazdaki kopyadan gelen sayılar eksik olabilir. Tarayıcının "bağlı" demesine güvenilmez:
+ * ağ internete çıkamıyor olabilir.
+ */
+export function useEksikOlabilir(onbellekten: boolean, cevrimici: boolean): boolean {
+  const [bekledi, setBekledi] = useState(false);
+  useEffect(() => {
+    if (!onbellekten) return;
+    const no = setTimeout(() => setBekledi(true), TAZE_BEKLEME);
+    return () => {
+      clearTimeout(no);
+      setBekledi(false);
+    };
+  }, [onbellekten]);
+  return onbellekten && (!cevrimici || bekledi);
 }
 
 export function useGunluk(kutu: 'bekleyen' | 'reddedilen', uid: string): Girdi[] {

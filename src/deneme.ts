@@ -221,6 +221,12 @@ export function tarihYaz(tarih: string, kisa = false): string {
   });
 }
 
+/** 19 Aralık; içinde bulunulan yıldan değilse 19 Ara 2025. */
+export function gunAyYaz(tarih: string, bugun: string): string {
+  const buYil = tarih.slice(0, 4) === bugun.slice(0, 4);
+  return buYil ? tarihYaz(tarih).replace(/ \d+$/, '') : `${tarihYaz(tarih, true)} ${tarih.slice(0, 4)}`;
+}
+
 /** Cihazın takvimine göre bugün: YYYY-AA-GG */
 export function bugunTarihi(simdi = new Date()): string {
   const iki = (n: number) => String(n).padStart(2, '0');

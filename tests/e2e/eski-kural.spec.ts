@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { programliAc, satir } from './programYardim';
+import { programliAc, satir, satirAc } from './programYardim';
 import { baslat, cevrimdisiHazir, davetKodunuKur, durdur, esitlendi, satirlar, sekme, uyeOl, yeniEposta } from './yardim';
 
 // Bütün emülatörün kuralını değiştirir; bu yüzden öteki testler bittikten sonra, sırayla ve tek başına çalışır.
@@ -85,7 +85,10 @@ test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef 
   const yol = page.getByRole('region', { name: 'Yol Haritası' });
   try {
     await programliAc(page);
-    await expect(yol.getByRole('heading', { name: 'Yol haritasına ulaşılamadı' })).toBeVisible();
+    // Bölümün kendisi kapalıyken de söylenir.
+    await expect(page.getByRole('heading', { name: 'Yol haritasına ulaşılamadı' })).toBeVisible();
+    await satirAc(page, 'Yol Haritası');
+    await satirAc(page, 'Görev ve saat grafiği');
     await expect(yol.getByRole('button', { name: 'Adım ekle' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Hedef çizgisini değiştir' })).toBeDisabled();
     // Program, grafikler ve görevden kronometre çalışır.
@@ -100,6 +103,7 @@ test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef 
     await page.context().setOffline(true);
     await page.reload();
     await sekme(page, 'Haftalık Programım');
+    await satirAc(page, 'Yol Haritası');
     await yol.getByRole('button', { name: 'Adım ekle' }).click();
     await page.getByRole('textbox', { name: 'Adım' }).fill('Bekleyen adım');
     await page.getByLabel('Grup').fill('Örnek grup');
@@ -113,7 +117,7 @@ test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef 
   } finally {
     await davetKodunuKur();
   }
-  await yol.getByRole('button', { name: 'Yeniden dene' }).click();
+  await page.getByRole('button', { name: 'Yeniden dene' }).click();
   await page.getByRole('button', { name: 'Yeniden ekle' }).click();
   await expect(yol.getByRole('listitem')).toContainText('Bekleyen adım');
   await expect(page.locator('.uyari')).toHaveCount(0);

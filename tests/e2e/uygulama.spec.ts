@@ -56,7 +56,7 @@ test('giriş: yanlış parola ve kullanılan e-posta anlaşılır hata verir', a
 
 test('alan ders listesini belirler; dil alanında YDT var', async ({ page }) => {
   await uyeOl(page, yeniEposta(), 'Dil');
-  await expect(page.locator('.sinav-ad')).toHaveText(['TYT', 'YDT']);
+  await expect(page.locator('.sinav')).toHaveText([/TYT, 19 Haziran/, /YDT, 20 Haziran/]);
   await page.getByRole('button', { name: 'YDT', exact: true }).click();
   await expect(page.locator('.secenekler button')).toHaveText(['Yabancı Dil', 'Deneme']);
 });
@@ -65,10 +65,10 @@ test('kalan gün', async ({ page }) => {
   await uyeOl(page, yeniEposta());
   await page.clock.setFixedTime(new Date('2027-06-18T12:00:00+03:00'));
   await page.reload();
-  await expect(page.locator('.sinav-gun')).toHaveText(['1 gün', '2 gün']);
+  await expect(page.locator('.sinav')).toHaveText(['1gün kaldıTYT, 19 Haziran', '2 günAYT, 20 Haziran']);
   await page.clock.setFixedTime(new Date('2027-06-20T09:00:00+03:00'));
   await page.reload();
-  await expect(page.locator('.sinav-gun')).toHaveText(['Yapıldı', 'Bugün']);
+  await expect(page.locator('.sinav')).toHaveText(['YapıldıTYT, 19 Haziran', 'BugünAYT, 20 Haziran']);
 });
 
 test('kronometre uygulama kapalıyken de sayar, kayıt listeye düşer', async ({ page }) => {
