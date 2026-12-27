@@ -134,8 +134,8 @@ export function toplamNet(sonuclar: Sonuclar, dersler: DenemeDersi[], sosyalDahi
 }
 
 /** Toplama giren her dersi var mı? Yoksa toplam olduğundan düşük görünür. */
-export function tamMi(sonuclar: Sonuclar, dersler: DenemeDersi[], sosyalDahil: boolean): boolean {
-  return dersler.every((d) => (d.id === SOSYAL && !sosyalDahil) || dersSonucu(sonuclar, d) !== null);
+export function tamMi(sonuclar: Sonuclar, dersler: DenemeDersi[]): boolean {
+  return dersler.every((d) => dersSonucu(sonuclar, d) !== null);
 }
 
 /** Girilen dersler ve alt dallar, sayfadaki sırasıyla. */

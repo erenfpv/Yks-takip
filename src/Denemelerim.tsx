@@ -210,7 +210,6 @@ const nokta = (d: Deneme, deger: number): Nokta => ({
 });
 
 function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
-  const [sosyal, setSosyal] = useState(true);
   return (
     <section className="sutun" aria-label="Genel net">
       <h2>Genel net</h2>
@@ -219,27 +218,16 @@ function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
           const dersler = sinavDersleri(sinav, alan);
           const denemeler = liste.filter((d) => d.tur === sinav);
           if (denemeler.length === 0) return null;
-          const dahil = sinav === 'ayt' || sosyal;
-          const sosyalsiz = denemeler.filter((d) => dahil && dersler.some((x) => x.id === SOSYAL) && !d.sonuclar[SOSYAL]);
+          const sosyalsiz = denemeler.filter((d) => dersler.some((x) => x.id === SOSYAL) && !d.sonuclar[SOSYAL]);
           const kalan = denemeler.filter((d) => !sosyalsiz.includes(d));
-          const tamlar = kalan.filter((d) => tamMi(d.sonuclar, dersler, dahil));
+          const tamlar = kalan.filter((d) => tamMi(d.sonuclar, dersler));
           const eksik = kalan.length - tamlar.length;
           return (
             <div key={sinav} className="kutu">
-              {sinav === 'tyt' && (
-                <div className="sekmeler">
-                  <button aria-pressed={!sosyal} onClick={() => setSosyal(false)}>
-                    Sosyal hariç
-                  </button>
-                  <button aria-pressed={sosyal} onClick={() => setSosyal(true)}>
-                    Sosyal dahil
-                  </button>
-                </div>
-              )}
               {tamlar.length > 0 ? (
                 <CizgiGrafik
                   baslik={`${sinavAdi(sinav, alan)} toplam net`}
-                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler, dahil)!))}
+                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler, true)!))}
                   yaz={netYaz}
                 />
               ) : (
