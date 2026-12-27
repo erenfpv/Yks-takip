@@ -58,26 +58,25 @@ describe('hesaplar', () => {
 
   test('girilmeyen ders 0 sayılmaz, eksik deneme genel grafiğe girmez', () => {
     const eksik: Sonuclar = { turkce: s(30, 6, 4), fen: s(10, 4, 6) };
-    expect(toplamNet(eksik, TYT, true)).toBe(37.5);
-    expect(tamMi(eksik, TYT, false)).toBe(false);
+    expect(toplamNet(eksik, TYT)).toBe(37.5);
+    expect(tamMi(eksik, TYT)).toBe(false);
     const sosyalsiz: Sonuclar = { ...eksik, matematik: s(20, 4, 16) };
-    expect(tamMi(sosyalsiz, TYT, false)).toBe(true);
-    expect(tamMi(sosyalsiz, TYT, true)).toBe(false);
-    expect(toplamNet({}, TYT, true)).toBeNull();
+    expect(tamMi(sosyalsiz, TYT)).toBe(false);
+    expect(tamMi({ ...sosyalsiz, sosyal: s(10, 4, 6) }, TYT)).toBe(true);
+    expect(toplamNet({}, TYT)).toBeNull();
   });
 
-  test('Sosyal hariç toplam', () => {
+  test('toplama Sosyal de girer', () => {
     const d: Sonuclar = { turkce: s(30, 0, 10), sosyal: s(10, 0, 10), matematik: s(20, 0, 20), fen: s(5, 0, 15) };
-    expect(toplamNet(d, TYT, true)).toBe(65);
-    expect(toplamNet(d, TYT, false)).toBe(55);
+    expect(toplamNet(d, TYT)).toBe(65);
   });
 
   test('alt dallar: hepsi varsa dersin sonucudur, toplama iki kez girmez', () => {
     const altlar: Sonuclar = { 'temel-matematik': s(20, 4, 6), geometri: s(4, 0, 6) };
     expect(dersSonucu(altlar, TYT[2]!)).toEqual(s(24, 4, 12));
     expect(dersSonucu({ geometri: s(4, 0, 6) }, TYT[2]!)).toBeNull();
-    expect(toplamNet({ geometri: s(4, 0, 6) }, TYT, false)).toBe(4);
-    expect(toplamNet({ ...altlar, matematik: s(25, 4, 11) }, TYT, false)).toBe(24);
+    expect(toplamNet({ geometri: s(4, 0, 6) }, TYT)).toBe(4);
+    expect(toplamNet({ ...altlar, matematik: s(25, 4, 11) }, TYT)).toBe(24);
     expect(girilenler(altlar, TYT).map((g) => [g.ad, g.alt])).toEqual([
       ['Matematik', false],
       ['Temel Matematik', true],

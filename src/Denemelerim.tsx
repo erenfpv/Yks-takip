@@ -24,6 +24,7 @@ import {
 import { DenemeFormu } from './DenemeFormu';
 import { denemeEkle, denemeGuncelle, denemeSil } from './denemeler';
 import { DenemeSayfasi } from './DenemeSayfasi';
+import { DenemeSilme } from './DenemeSilme';
 import type { Alan } from './dersler';
 import type { useGezinme } from './gezinme';
 import { CizgiGrafik, type Nokta } from './Grafik';
@@ -52,6 +53,15 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
   const formuAc = (eski: Deneme | null, ret: DenemeGirdisi | null = null) => {
     setBilgi(null);
     ac({ sekme: 'denemeler', tur: 'form', eski, ilk: ret?.deneme ?? null, ret: ret?.deneme.surum ?? null });
+  };
+
+  const sil = (silinecekler: Deneme[]) => {
+    setBilgi(null);
+    for (const d of silinecekler) {
+      // Daha önce silinemediyse eski uyarısı kapanır; yine silinemezse yenisi çıkar.
+      for (const r of reddedilen) if (r.tur === 'sil' && r.deneme.id === d.id) reddiKapat(uid, r.deneme.surum);
+      denemeSil(uid, d);
+    }
   };
 
   return (
@@ -129,7 +139,13 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
           <>
             <GenelNet liste={liste} alan={alan} />
             <DersGrafikleri liste={liste} alan={alan} />
-            <DenemeListesi liste={liste} alan={alan} sec={(id) => ac({ sekme: 'denemeler', tur: 'deneme', id })} />
+            <DenemeListesi
+              liste={liste}
+              alan={alan}
+              kapali={hata}
+              ac={(id) => ac({ sekme: 'denemeler', tur: 'deneme', id })}
+              sil={sil}
+            />
           </>
         )}
       </div>
@@ -147,7 +163,7 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
               duzelt={formuAc}
               sil={(d) => {
                 kapat();
-                denemeSil(uid, d);
+                sil([d]);
               }}
             />
           )}
@@ -194,7 +210,6 @@ const nokta = (d: Deneme, deger: number): Nokta => ({
 });
 
 function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
-  const [sosyal, setSosyal] = useState(false);
   return (
     <section className="sutun" aria-label="Genel net">
       <h2>Genel net</h2>
@@ -203,27 +218,16 @@ function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
           const dersler = sinavDersleri(sinav, alan);
           const denemeler = liste.filter((d) => d.tur === sinav);
           if (denemeler.length === 0) return null;
-          const dahil = sinav === 'ayt' || sosyal;
-          const sosyalsiz = denemeler.filter((d) => dahil && dersler.some((x) => x.id === SOSYAL) && !d.sonuclar[SOSYAL]);
+          const sosyalsiz = denemeler.filter((d) => dersler.some((x) => x.id === SOSYAL) && !d.sonuclar[SOSYAL]);
           const kalan = denemeler.filter((d) => !sosyalsiz.includes(d));
-          const tamlar = kalan.filter((d) => tamMi(d.sonuclar, dersler, dahil));
+          const tamlar = kalan.filter((d) => tamMi(d.sonuclar, dersler));
           const eksik = kalan.length - tamlar.length;
           return (
             <div key={sinav} className="kutu">
-              {sinav === 'tyt' && (
-                <div className="sekmeler">
-                  <button aria-pressed={!sosyal} onClick={() => setSosyal(false)}>
-                    Sosyal hariç
-                  </button>
-                  <button aria-pressed={sosyal} onClick={() => setSosyal(true)}>
-                    Sosyal dahil
-                  </button>
-                </div>
-              )}
               {tamlar.length > 0 ? (
                 <CizgiGrafik
                   baslik={`${sinavAdi(sinav, alan)} toplam net`}
-                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler, dahil)!))}
+                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler)!))}
                   yaz={netYaz}
                 />
               ) : (
@@ -347,34 +351,99 @@ function DersGrafikleri({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
   );
 }
 
-function DenemeListesi({ liste, alan, sec }: { liste: Deneme[]; alan: Alan; sec: (id: string) => void }) {
+interface ListeOzelligi {
+  liste: Deneme[];
+  alan: Alan;
+  kapali: boolean;
+  ac: (id: string) => void;
+  sil: (silinecekler: Deneme[]) => void;
+}
+
+function DenemeListesi({ liste, alan, kapali, ac, sil }: ListeOzelligi) {
+  /** İşaretlenen kimlikler. null: seçim kapalı. */
+  const [secim, setSecim] = useState<string[] | null>(null);
+  const [silinecekler, setSilinecekler] = useState<Deneme[] | null>(null);
+  const sirali = [...liste].reverse();
+  // İşaretliyken başka cihazda silinen deneme artık sayılmaz.
+  const secililer = sirali.filter((d) => secim?.includes(d.id));
+
   const sayilar = new Map<string, number>();
   for (const d of liste) sayilar.set(denemeAnahtari(d), (sayilar.get(denemeAnahtari(d)) ?? 0) + 1);
   return (
     <section className="sutun" aria-label="Deneme listesi">
-      <h2>Denemeler</h2>
+      <div className="liste-basi">
+        <h2>Denemeler</h2>
+        {secim ? (
+          <label className="tumunu-sec">
+            <input
+              type="checkbox"
+              checked={secililer.length === liste.length}
+              onChange={(e) => setSecim(e.target.checked ? liste.map((d) => d.id) : [])}
+            />
+            Tümünü seç
+          </label>
+        ) : (
+          <button disabled={kapali} onClick={() => setSecim([])}>
+            Seç
+          </button>
+        )}
+      </div>
       <ul className="deneme-listesi">
-        {[...liste].reverse().map((d) => {
+        {sirali.map((d) => {
           const dersler = sinavDersleri(sinavi(d.tur), alan);
-          const toplam = toplamNet(d.sonuclar, dersler, true);
-          const sosyalsiz = toplamNet(d.sonuclar, dersler, false);
+          const toplam = toplamNet(d.sonuclar, dersler);
+          const satir = (
+            <>
+              <span>{d.ad}</span>
+              <span className="kayit-sure">{toplam === null ? '–' : netYaz(toplam)} net</span>
+              <span className="soluk">
+                {tarihYaz(d.tarih)} · {turAdi(d.tur, alan)}
+                {sayilar.get(denemeAnahtari(d))! > 1 && <b className="ikaz"> · aynısı var</b>}
+              </span>
+            </>
+          );
           return (
             <li key={d.id}>
-              <button onClick={() => sec(d.id)}>
-                <span>{d.ad}</span>
-                <span className="kayit-sure">{toplam === null ? '–' : netYaz(toplam)} net</span>
-                <span className="soluk">
-                  {tarihYaz(d.tarih)} · {turAdi(d.tur, alan)}
-                  {sayilar.get(denemeAnahtari(d))! > 1 && <b className="ikaz"> · aynısı var</b>}
-                </span>
-                <span className="soluk duzelt">
-                  {!bransMi(d.tur) && sosyalsiz !== null && sosyalsiz !== toplam && `Sosyal hariç ${netYaz(sosyalsiz)}`}
-                </span>
-              </button>
+              {secim ? (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={secim.includes(d.id)}
+                    onChange={(e) => setSecim(e.target.checked ? [...secim, d.id] : secim.filter((id) => id !== d.id))}
+                  />
+                  {satir}
+                </label>
+              ) : (
+                <button onClick={() => ac(d.id)}>{satir}</button>
+              )}
             </li>
           );
         })}
       </ul>
+      {secim && (
+        <div className="yanyana secim-cubugu">
+          <button
+            className="tehlike"
+            disabled={kapali || secililer.length === 0}
+            onClick={() => setSilinecekler(secililer)}
+          >
+            {secililer.length === 0 ? 'Sil' : `${secililer.length} denemeyi sil`}
+          </button>
+          <button onClick={() => setSecim(null)}>Vazgeç</button>
+        </div>
+      )}
+      {silinecekler && (
+        <DenemeSilme
+          alan={alan}
+          denemeler={silinecekler}
+          sil={() => {
+            setSilinecekler(null);
+            setSecim(null);
+            sil(silinecekler);
+          }}
+          vazgec={() => setSilinecekler(null)}
+        />
+      )}
     </section>
   );
 }

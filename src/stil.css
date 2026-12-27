@@ -511,7 +511,8 @@ input[type='date'] {
   border-top: 1px solid var(--yuzey-2);
 }
 
-.deneme-listesi button {
+.deneme-listesi button,
+.deneme-listesi label {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.1rem 1rem;
@@ -521,6 +522,68 @@ input[type='date'] {
   background: none;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* Seçerken satırın tamamı kutucuğu işaretler. */
+.deneme-listesi label {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.deneme-listesi input,
+.tumunu-sec input {
+  width: 26px;
+  min-height: 26px;
+  margin: 0;
+  accent-color: var(--vurgu);
+  cursor: pointer;
+}
+
+.deneme-listesi input {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.liste-basi {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 48px;
+}
+
+.tumunu-sec {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 48px;
+  color: var(--yazi);
+  cursor: pointer;
+}
+
+/* Uzun listede aşağı inince de elin altında kalır. */
+.secim-cubugu {
+  position: sticky;
+  bottom: 0;
+  padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--cizgi);
+  background: var(--zemin);
+}
+
+.silinecekler {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.silinecekler .soluk {
+  display: block;
 }
 
 .deneme-basi {

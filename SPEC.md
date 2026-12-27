@@ -82,13 +82,20 @@ YKS'ye hazırlanan öğrenci çalışma süresini tutar, denemelerini kaydedip g
 ### 1. PARÇA: ÜÇ SEKME VE DENEMELERİM
 **Sayfa düzeni**, yukarıdan aşağıya:
 1. **Genel net grafiği:** denemelerin toplam neti, tarih sırasıyla. TYT, AYT ve branş ayrı grafiktedir.
-   - TYT'de "Sosyal dahil / Sosyal hariç" seçimi vardır, açılışta "hariç" gelir. Sosyal'i olmayan deneme "dahil" grafiğine girmez.
-   - Toplama giren bir dersi (Sosyal dışında) hiç girilmemiş TYT ya da AYT denemesi grafiğe konmaz, çünkü toplamı olduğundan düşük görünür. Grafiğin altında kaç denemenin bu yüzden konmadığı yazar.
+   - TYT toplamına Sosyal her zaman girer; "Sosyal hariç" net hiçbir yerde gösterilmez (kullanıcının kararı).
+   - Bir dersi (Sosyal da olabilir) hiç girilmemiş TYT ya da AYT denemesi grafiğe konmaz, çünkü toplamı olduğundan düşük görünür. Grafiğin altında kaç denemenin bu yüzden konmadığı yazar.
    - Branşta her dersin grafiği ayrıdır; hangi dersin görüneceği seçilir.
 2. **Ders grafikleri:** her dersin bütün denemelerdeki neti ayrı grafiktedir. TYT ile AYT ayrı bakılır. Branş denemeleri de girer, noktası farklı görünür. Net yerine yüzde olarak da görülebilir.
-3. **Deneme listesi:** tarih, ad, toplam net. Denemeye basınca kendi sayfası açılır.
+3. **Deneme listesi:** tarih, ad, toplam net. Denemeye basınca kendi sayfası açılır. Listenin üstündeki "Seç" düğmesiyle birden çok deneme silinir.
 
-**Denemenin kendi sayfası:** ders ders doğru-yanlış-boş grafiği, ders ders net grafiği, ders ders başarı yüzdesi grafiği (net / soru sayısı), altında bütün sayılar tablo hâlinde. Buradan düzeltilir ve silinir; silmeden önce sorulur. Telefonun geri hareketi listeye döndürür; formda yazılmış bir şey varsa önce sorar. Başka sekmedeyken geri hareketi yarım formu silmez, forma döndürür.
+**Denemenin kendi sayfası:** ders ders doğru-yanlış-boş grafiği, ders ders net grafiği, ders ders başarı yüzdesi grafiği (net / soru sayısı), altında bütün sayılar tablo hâlinde. Buradan düzeltilir ve silinir; "Sil" düğmesi en üstte, adın ve netin yanındadır, sayfa kaydırılmadan görünür. Telefonun geri hareketi listeye döndürür; formda yazılmış bir şey varsa önce sorar. Başka sekmedeyken geri hareketi yarım formu silmez, forma döndürür.
+
+**Deneme silme**
+- Elle eklenen de içe aktarılan da silinir: kendi sayfasından tek tek ya da listeden topluca.
+- Listede "Seç"e basınca denemelerin yanında kutucuk, üstte "Tümünü seç" çıkar. O sırada denemeye basmak sayfasını açmaz, işaretler. İşaretliler tek seferde silinir.
+- Silmeden önce kaç denemenin silineceği adları, tarihleri ve netleriyle gösterilip sorulur. Vazgeçilirse hiçbir şey silinmez, işaretler durur.
+- Silinen deneme listeden, bütün grafiklerden, hesaptan ve öbür cihazlardan gider. Sonra yeniden eklenebilir, içe aktarılabilir. Kronometre kayıtlarına dokunulmaz.
+- Soru ekrandayken başka cihazda değişen deneme silinmez, kullanıcıya bildirilir; işaretli öbür denemeler silinir.
 
 **Deneme ekleme**
 - Tür: TYT, AYT, TYT Branş, AYT Branş. Ayrıca tarih, ad, süre (dakika), not. Süre ve not boş olabilir.
