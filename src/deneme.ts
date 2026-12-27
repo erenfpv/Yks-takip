@@ -122,10 +122,9 @@ export function dersSonucu(sonuclar: Sonuclar, ders: DenemeDersi | AltDal): Sonu
 }
 
 /** Toplam net. Dersin kendisi yoksa girilen alt dalları sayılır. Hiçbir şey yoksa null. */
-export function toplamNet(sonuclar: Sonuclar, dersler: DenemeDersi[], sosyalDahil: boolean): number | null {
+export function toplamNet(sonuclar: Sonuclar, dersler: DenemeDersi[]): number | null {
   const parcalar: Sonuc[] = [];
   for (const ders of dersler) {
-    if (ders.id === SOSYAL && !sosyalDahil) continue;
     const s = dersSonucu(sonuclar, ders);
     if (s) parcalar.push(s);
     else for (const a of ders.altlar) if (sonuclar[a.id]) parcalar.push(sonuclar[a.id]!);

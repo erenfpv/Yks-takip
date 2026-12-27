@@ -24,7 +24,7 @@ export function DenemeSilme({ alan, denemeler, sil, vazgec }: Ozellik) {
     <Pencere baslik={`${denemeler.length} deneme silinsin mi?`} kapat={vazgec}>
       <ul className="silinecekler">
         {denemeler.map((d) => {
-          const toplam = toplamNet(d.sonuclar, sinavDersleri(sinavi(d.tur), alan), true);
+          const toplam = toplamNet(d.sonuclar, sinavDersleri(sinavi(d.tur), alan));
           return (
             <li key={d.id}>
               {d.ad}
