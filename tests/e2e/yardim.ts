@@ -8,7 +8,7 @@ const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/docum
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
 /** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
-export async function davetKodunuKur({ denemesiz = false, programsiz = false } = {}) {
+export async function davetKodunuKur({ denemesiz = false, programsiz = false, adimsiz = false } = {}) {
   const depodaki = readFileSync('firestore.rules', 'utf8');
   let content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
   if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
@@ -26,6 +26,13 @@ export async function davetKodunuKur({ denemesiz = false, programsiz = false } =
     ] as const) {
       if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
       content = content.replace(yeni, eski);
+    }
+  }
+  if (adimsiz) {
+    // 3. parçadan önceki kural metni: yol haritası ve hedef çizgisi yok.
+    for (const yeni of ['match /adimlar/', 'match /ayarlar/']) {
+      if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
+      content = content.replace(yeni, `match /yok-${yeni.slice(7)}`);
     }
   }
   const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
@@ -141,4 +148,41 @@ export async function kayitlariEkle(eposta: string, kayitlar: { ders: string; ba
       if (!s.ok) throw new Error(await s.text());
     }),
   );
+}
+
+/**
+ * Silmenin iki yazması arasında kapanmış uygulamayı kurar: sunucuda yalnız "siliniyor" işareti vardır,
+ * silme cihazın günlüğünde bekler. Sayfa internetsiz olmalıdır; sonra yeniden açılır.
+ */
+export async function yarimSilme(p: Page, yer: 'oturumlar' | 'adimlar') {
+  const uid = await p.evaluate(
+    () => Object.keys(localStorage).find((k) => k.startsWith('yks-takip:bekleyen:'))!.split(':')[2]!,
+  );
+  const liste = await (await fetch(`${FS}/kullanicilar/${uid}/${yer}`, { headers: SAHIP })).json();
+  const { name, fields } = liste.documents[0];
+  const surum = `yarim-${yer}`;
+  const yeni = { durum: { stringValue: 'siliniyor' }, surum: { stringValue: surum }, onceki: fields.surum };
+  const maske = Object.keys(yeni).map((a) => `updateMask.fieldPaths=${a}`).join('&');
+  const y = await fetch(`http://127.0.0.1:8080/v1/${name}?${maske}`, {
+    method: 'PATCH',
+    headers: SAHIP,
+    body: JSON.stringify({ fields: yeni }),
+  });
+  if (!y.ok) throw new Error(await y.text());
+  const deger = (v: Record<string, unknown>) => ('integerValue' in v ? Number(v.integerValue) : Object.values(v)[0]);
+  const kayit = {
+    ...Object.fromEntries(Object.entries(fields).map(([a, v]) => [a, deger(v as Record<string, unknown>)])),
+    ...{ id: name.split('/').at(-1), surum, onceki: deger(fields.surum) },
+  };
+  await p.evaluate(
+    ([anahtar, girdi]) => {
+      localStorage.setItem(anahtar!, JSON.stringify([...JSON.parse(localStorage.getItem(anahtar!) ?? '[]'), girdi]));
+    },
+    [
+      `yks-takip:bekleyen:${uid}`,
+      yer === 'adimlar' ? { tur: 'sil', adim: kayit, temel: null } : { tur: 'sil', oturum: kayit },
+    ] as [string, unknown],
+  );
+  return async () =>
+    ((await (await fetch(`${FS}/kullanicilar/${uid}/${yer}`, { headers: SAHIP })).json()).documents ?? []).length;
 }

@@ -463,3 +463,69 @@ it('plan reddedilirse aynı anda gönderilen işaret silmesi de olmaz', async ()
   await assertFails(deleteDoc(doc(ali, I_YOL)));
   await assertSucceeds(getDoc(doc(ali, I_YOL)));
 });
+
+const A_YOL = 'kullanicilar/ali/adimlar/a1';
+const adim = {
+  ...{ ad: 'Örnek adım', grup: '1. hafta', bitis: '2027-01-10', bitti: false, not: '', sira: 1 },
+  ...{ durum: 'tamam', surum: 'A', onceki: '' },
+};
+
+it('yol haritası: ekle, işaretle, sil; bayat değişiklik ve bayat silme reddedilir', async () => {
+  const b = doc(db('ali'), A_YOL);
+  await assertSucceeds(setDoc(b, adim));
+  await assertSucceeds(updateDoc(b, { bitti: true, surum: 'B', onceki: 'A' }));
+  await assertSucceeds(updateDoc(b, { bitti: true, surum: 'B', onceki: 'A' }));
+  await assertFails(updateDoc(b, { bitis: '2027-01-12', surum: 'X', onceki: 'A' }));
+  await assertFails(updateDoc(b, { durum: 'siliniyor', surum: 'X', onceki: 'A' }));
+  await assertFails(deleteDoc(b));
+  await assertSucceeds(updateDoc(b, { durum: 'siliniyor', surum: 'C', onceki: 'B' }));
+  await assertSucceeds(deleteDoc(b));
+  await assertFails(updateDoc(b, { ...adim, surum: 'D', onceki: 'C' }));
+});
+
+it('bozuk adım reddedilir; tarihsiz ve grupsuz adım geçer', async () => {
+  const bozuk = [
+    { ad: '' },
+    { ad: 'x'.repeat(201) },
+    { grup: 'x'.repeat(61) },
+    { grup: null },
+    { bitis: null },
+    { bitis: '10 Ocak' },
+    { bitti: 'evet' },
+    { not: 'x'.repeat(501) },
+    { sira: 1.5 },
+    { sira: -1 },
+    { durum: 'acik' },
+    { surum: '' },
+    { onceki: 'Z' },
+    { fazla: 1 },
+  ];
+  for (const x of bozuk) await assertFails(setDoc(doc(db('ali'), A_YOL), { ...adim, ...x }));
+  await assertSucceeds(setDoc(doc(db('ali'), A_YOL), { ...adim, grup: '', bitis: '' }));
+});
+
+it('hedef çizgisi: 1–200 arası tam sayı; başka ayar yazılamaz', async () => {
+  const b = doc(db('ali'), 'kullanicilar/ali/ayarlar/grafik');
+  for (const hedef of [90, 1, 200]) await assertSucceeds(setDoc(b, { hedef }));
+  for (const x of [{ hedef: 0 }, { hedef: 201 }, { hedef: 85.5 }, { hedef: '85' }, {}, { hedef: 85, fazla: 1 }]) {
+    await assertFails(setDoc(b, x));
+  }
+  await assertFails(setDoc(doc(db('ali'), 'kullanicilar/ali/ayarlar/baska'), { hedef: 85 }));
+});
+
+it('yol haritasını ve ayarı yalnızca sahibi görür ve değiştirir; üye olmayan yazamaz', async () => {
+  const AYAR = 'kullanicilar/ali/ayarlar/grafik';
+  await sunucuda(A_YOL, adim);
+  await sunucuda(AYAR, { hedef: 90 });
+  await assertSucceeds(getDocs(collection(db('ali'), 'kullanicilar/ali/adimlar')));
+  await assertSucceeds(getDoc(doc(db('ali'), AYAR)));
+  for (const baskasi of [db('veli'), girissiz()]) {
+    await assertFails(getDocs(collection(baskasi, 'kullanicilar/ali/adimlar')));
+    await assertFails(updateDoc(doc(baskasi, A_YOL), { bitti: true, surum: 'B', onceki: 'A' }));
+    await assertFails(setDoc(doc(baskasi, 'kullanicilar/ali/adimlar/a2'), adim));
+    await assertFails(getDoc(doc(baskasi, AYAR)));
+    await assertFails(setDoc(doc(baskasi, AYAR), { hedef: 50 }));
+  }
+  await assertFails(setDoc(doc(db('yeni'), 'kullanicilar/yeni/adimlar/a1'), adim));
+  await assertFails(setDoc(doc(db('yeni'), 'kullanicilar/yeni/ayarlar/grafik'), { hedef: 90 }));
+});

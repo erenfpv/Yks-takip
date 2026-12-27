@@ -7,9 +7,9 @@ Bu dosya uygulamanın sözleşmesidir. Burada yazmayan bir özellik eklenmez.
 | 2. İlk sürüm (giriş, kronometre, kayıt listesi, kalan gün, eşitleme) | yapıldı |
 | 3. — 1. parça: üç sekme ve Denemelerim | yapıldı |
 | 3. — 2. parça: Haftalık Programım | yapıldı |
-| 3. — 3. parça: Programın grafikleri | bekliyor |
+| 3. — 3. parça: Programın grafikleri | yapıldı |
 
-Parçalar sırayla ve ayrı ayrı yapılır. Kullanıcı "3. parçayı yap" demeden 3. parçaya başlanmaz.
+Parçalar sırayla ve ayrı ayrı yapıldı. Yeni bir parça önce buraya yazılır, kullanıcı isteyince başlanır.
 
 ## 1. Amaç
 YKS'ye hazırlanan öğrenci çalışma süresini tutar, denemelerini kaydedip gidişini görür, haftalık programını izler. Kayıtları bütün cihazlarında aynı görünür.
@@ -129,7 +129,7 @@ Sayfanın üstünde "Günlük Hedeflerim", altında "Haftalık Program" vardır.
 - Dakika ve soru elle düzeltilebilir. Programda olmayan iş "Ekstra" olarak eklenebilir. Yapılmayan iş tek dokunuşla yarına taşınabilir.
 - İki haftada birden olan Cumartesi'de saat 12.00'ye kadar biten haftanın, sonra yeni haftanın görevleri görünür (kullanıcının kararı).
 - Görevin dakikası, göreve bağlı kronometre kayıtlarının toplamıdır; kronometre kaydı düzeltilir ya da silinirse görevin dakikası da değişir. Elle düzeltme toplamı değiştirir, sonraki çalışma onun üstüne eklenir. Çalışma, görevin yazılı olduğu güne değil yapıldığı güne sayılır (kullanıcının kararı): kronometre başladığı güne, elle eklenen dakika ve soru yazıldığı güne girer. Bugün o haftanın içinde değilse görevin kendi gününe girer; hangi güne yazılacağı pencerede görünür. 3 saati geçen kayıt, onaylanınca göreve yazılır.
-- Yarına taşınan görevin dakikası ve sorusu çalışıldığı günde kalır, görevin yanında toplamı görünür. Yarın öbür haftadaysa görev orada yeniden açılır; emek verilmişse eski haftadaki hali de olduğu gibi kalır. Yarının haftası henüz yoksa taşınamaz, nedeni yazar.
+- Yarına taşınan görevin dakikası ve sorusu çalışıldığı günde kalır, görevin yanında toplamı görünür. Yarın öbür haftadaysa görev orada yeniden açılır; emek verilmişse eski haftada emeğiyle "Ekstra" olarak kalır, planı yeni haftaya geçer (yoksa aynı iş iki haftanın planında birden sayılırdı) ve ikinci kez taşınamaz. Yarının haftası henüz yoksa taşınamaz, nedeni yazar.
 - Programı değiştirmek ve görevden kronometre başlatmak için sayfa o cihazda bir kez internetle açılmış olmalıdır. Sonra hepsi internetsiz de çalışır.
 
 **Haftalık Program**
@@ -148,7 +148,7 @@ Sayfanın üstünde "Günlük Hedeflerim", altında "Haftalık Program" vardır.
 - Yazıda hata varsa hiçbir şey değişmez, hatalı satır gösterilir.
 - Kutu açıkken program başka cihazda değişirse yalnızca kullanıcının dokunduğu satırlar uygulanır, öbür değişiklik geri alınmaz. İkisi de aynı satırı değiştirmişse özet bunu söyler. Hafta o arada başka cihazda silindiyse yazının tamamı yeni hafta olur. Sunucu kaydı kabul etmezse yazı kaybolmaz, yeniden açılabilir.
 - Yarım kalan yazı sekme değişince silinmez; geri dönerken ve hesaptan çıkarken sorulur.
-- "Bu haftayı sil" düğmesi vardır, silmeden önce sorar. Haftanın programı ve işaretleri silinir, kronometre kayıtları kalır. İnternet ister; o haftanın bir görevi için kronometre çalışıyorsa ya da onay bekliyorsa silinmez. Silinen hafta aynı tarihlerle yeniden açılırsa eski kronometre kayıtları "Ekstra" olarak görünür.
+- "Bu haftayı sil" düğmesi vardır, silmeden önce sorar. Haftanın programı ve işaretleri silinir, kronometre kayıtları kalır. İnternet ister; o haftanın bir görevi için kronometre çalışıyorsa ya da onay bekliyorsa silinmez. Silinen hafta aynı tarihlerle yeniden açılırsa eski kronometre kayıtları "Ekstra" olarak görünür. Uygulama silmenin tam ortasında kapanırsa hafta yine silinir, ama işaretleri hesapta kalabilir; aynı tarihli hafta yeniden açılırsa onlar da "Ekstra" görünür.
 
 **Yazının biçimi** hep aynıdır. Satırdaki sıra: sıra | ders | görev | tahmini dakika | hedef soru | tür | yer | not. Soru yoksa "-" yazılır, not olmayabilir. Sırası 0 olan iş okulda yapılır. Ekstra işin tahmini dakikası "-" olabilir. Ders 40, görev 200, not 500 harfi geçemez. Uydurma örnek:
 ```
@@ -179,20 +179,28 @@ KAYNAKLAR
 
 ### 3. PARÇA: PROGRAMIN GRAFİKLERİ
 Kullanıcının Notion'da kullandığı grafik ve tabloların aynısı "Haftalık Programım" sayfasında olur:
-- **Hafta grafiği:** her gün yan yana iki sütun, mavi "Görev %", yeşil "Saat %". En sonda bütün haftanın sütunları. Hedef çizgisi %85'te durur, değiştirilebilir.
-- **Skor tablosu:** gün, hedef saat, çalışılan saat, Görev %, Saat %, çözülen / hedef soru (örnek: 45 / 60), durum.
+- **Hafta grafiği:** her gün yan yana iki sütun, mavi "Görev %", yeşil "Saat %". En sonda bütün haftanın sütunları. Hedef çizgisi %85'te durur, değiştirilebilir (%1–200, bütün cihazlarda aynıdır). Dokunulan günün sayıları grafiğin üstünde yazar. %200'ü aşan sütun orada kesilir, sayısı üstüne yazılır.
+- **Skor tablosu:** gün, hedef saat, çalışılan saat, Görev %, Saat %, çözülen / hedef soru (örnek: 45 / 60), durum (Tamam, Eksik, Bugün ya da —). En altta haftanın toplamı. Bağlı olmayan çalışmanın toplamı tablonun altında ayrıca yazar.
 - **Yol haritası:** uzun işler için adım listesi (adım, grup, bitiş tarihi, bitti, not) ve yüzde kaçının bittiği.
-- **Haftaları karşılaştıran grafik:** toplam saat ve Görev %.
+  - Haftalardan bağımsızdır, hafta değişince ya da silinince durur. Birkaç adım birlikte eklenebilir: her satır bir adım olur (bir seferde en çok 100); grup, tarih ve not hepsine yazılır.
+  - Adımlar grup grup görünür, her grubun da yüzdesi yazar. Grup içinde önce bitiş tarihine, sonra ekleniş sırasına bakılır. Biten grup kapalı gelir.
+  - Adım düzeltilir; silmeden ve yarım kalan yazıyı kapatmadan önce sorulur. Hepsi internetsiz de çalışır.
+  - Aynı adımı iki cihaz değiştirirse ikincinin yazdığı, şu an kayıtlı olanla birlikte gösterilir. "Değişikliğimi yeniden uygula" yalnızca o cihazda dokunulan bilgileri değiştirir, öbür cihazın yazdığı not ya da işaret kalır.
+- **Haftaları karşılaştıran grafik:** toplam saat ve Görev %, iki ayrı grafik (ölçekleri farklıdır). Başlamış son 8 hafta gelir, daha eskiler istenince açılır.
 
 Hesaplar:
 - Günün planı = "Hedef" görevlerin tahmini dakika toplamı.
 - Görev % = yapılan işlerin tahmini dakikası / günün planı. Saat % = çalışılan gerçek dakika / günün planı.
 - "Yetişirse" ve "Ekstra" plana girmez ama yapılınca yüzdeyi 100'ün üstüne çıkarabilir. Ekstra işin tahmini süresi yoksa gerçek dakikası sayılır.
-- Gün bitince "en az" saatinin altında kalındıysa o gün kırmızı olur.
+- Tablodaki "hedef saat" günün planıdır. Hedef soru yalnızca "Hedef" görevlerden toplanır; çözülen soruya hepsi girer.
+- Gün bitince "en az" saatinin altında kalındıysa o gün kırmızı olur ve "Eksik" yazar. Tutulduysa gün bitmeden de "Tamam" yazar.
+- Haftanın ilk ve son günü (öbür haftalarla ortak Cumartesiler), yazıda yoksa ve içinde çalışma da yoksa görünmez.
 - Çalışılan saat = görevlerin gerçek dakikası + göreve bağlanmadan tutulan kronometre kayıtları. Bağlı olmayan kayıt Saat %'ye girer, Görev %'ye girmez.
 - Görevden başlatılan çalışma görevin gerçek dakikasıdır; kronometre kaydı ayrıca sayılmaz. Bunun için kayıt hangi görevden başlatıldığını saklar.
 - **Emek yapıldığı güne girer**, görevin programda yazılı olduğu güne değil. Kronometreyle tutulan dakika ve soru kaydın başladığı güne, elle eklenen dakika ve soru yazıldığı güne girer. "Yapıldı" işareti görevin en son çalışıldığı güne girer; görevin hiç dakikası yoksa kutunun işaretlendiği güne. Görevin planı (tahmini dakika, hedef soru) programda yazılı olduğu günde kalır; örneğin Pazartesi'nin görevi Salı yapılırsa Pazartesi eksik görünür, Salı 100'ün üstüne çıkabilir. "Yarına taşı" ile taşınan görevin planı da yarına geçer.
 - Elle azaltılan dakika ve soru, emeğin bulunduğu en son günden başlayarak düşülür; hiçbir gün sıfırın altına inmez. Göreve bağlı kronometre kaydı listeden düzeltilir ya da silinirse görevin o günkü dakikası da değişir.
+- Haftanın günlerinin dışına düşen emek ya da işaret (örneğin hafta bittikten sonra konan işaret) görevin kendi gününe girer. Günlerin toplamı her zaman haftanın toplamıdır.
+- Bağlı olduğu hafta silinmiş kayıt, bağlı olmayan kayıt sayılır: hafta başka tarihle yeniden açılınca çalışılan saat kaybolmaz.
 - Bağlı olmayan kayıt da başladığı güne girer. İki haftada birden olan Cumartesi'de 12.00'den önce başlayan biten haftaya, sonra başlayan yeni haftaya girer. Göreve bağlı emek ve işaret o gün saate bakılmadan görevin kendi haftasına girer.
 - Onay bekleyen kayıt, onaylanana kadar hiçbir hesaba girmez.
 - Planı olmayan (hiç "Hedef" görevi olmayan) günde yüzde yerine "—" yazar, grafikte sütunu boş kalır. O gün yapılan çalışma "Ekstra" diye çalışılan saate girer. Bu yalnızca görünen addır: görevin türü değişmez, bağlı olmayan kayıt yine Görev %'ye girmez.
@@ -219,6 +227,8 @@ kullanicilar/{uid}/oturumlar/{id} { dersId, baslangic, bitis, durum, surum, once
 kullanicilar/{uid}/denemeler/{id} { tur, tarih, ad, sure, not, sonuclar, durum, surum, onceki }
 kullanicilar/{uid}/haftalar/{id}  { baslangic, bitis, gunler, gorevler, konular, kurallar, kaynaklar, durum, surum, onceki }
 kullanicilar/{uid}/ilerleme/{id}  { hafta, tur, gun, sira, ders, ad, yer, tahmini, hedefSoru, not, yapildi, yapildigiGun, elle, durum, surum, onceki }
+kullanicilar/{uid}/adimlar/{id}   { ad, grup, bitis, bitti, not, sira, durum, surum, onceki }
+kullanicilar/{uid}/ayarlar/grafik { hedef }
 ```
 - `durum`: `acik` (kronometre çalışıyor, `bitis` boş), `onay` (süre onayı bekliyor), `tamam`, `siliniyor` (silmeden hemen önceki işaret).
 - `denemeler`: `tur` `tyt`, `ayt`, `tyt-brans`, `ayt-brans`; `tarih` `YYYY-AA-GG`; `sonuclar` ders kimliğinden `{ d, y, b }` sayılarına. Net ve yüzde saklanmaz, hep bu sayılardan hesaplanır. Girilmeyen ders `sonuclar` içinde yer almaz. `durum` `tamam` ya da `siliniyor`.
@@ -229,12 +239,16 @@ kullanicilar/{uid}/ilerleme/{id}  { hafta, tur, gun, sira, ders, ad, yer, tahmin
 - `oturumlar` içindeki `gorev` (`haftaId/gorevId`) ve `soru` yalnızca görevden başlatılan kayıtta vardır. Görevin gerçek dakikası ve çözülen sorusu saklanmaz: bağlı kayıtların toplamı + `elle` (`{ gün: { dk, soru } }`, elle düzeltmenin farkı). Bağlı kayıt silinir ya da kısalırsa eksi düzeltme kalan kayıt kadar kısalır, sonraki çalışmadan düşülmez; bu, kaydın değişikliğiyle tek seferde gönderilir.
 - Damga, iki adımlı silme ve cihazdaki günlük kuralları `haftalar` ve `ilerleme` için de geçerlidir. Plan ile ona bağlı işaret silmeleri tek seferde gönderilir: plan reddedilirse işaretler de silinmez. Reddedilen her program yazısı, kutu açıldığındaki haliyle birlikte ayrı ayrı saklanır; art arda yapılmış değişikliklerden hiçbiri atlanmaz.
 - Yeni kural metni yayınlanmamışsa program eklenemez ve görevden kronometre başlatılamaz, nedeni yazılır; Kronometre sekmesi etkilenmez.
+- `adimlar`: yol haritasının adımları. `bitis` `YYYY-AA-GG` ya da boş, `sira` ekleniş sırası, `durum` `tamam` ya da `siliniyor`. Damga, iki adımlı silme ve cihazdaki günlük kuralları burada da geçerlidir; reddedilen değişiklik, hangi bilgilere dokunulduğu bilinsin diye önceki haliyle birlikte saklanır.
+- `ayarlar/grafik`: hedef çizgisinin yüzdesi. Kayıt değil tercihtir: damgasızdır, son yazılan geçerlidir.
+- Grafiklerin sayıları hiç saklanmaz; hep plan, işaretler ve kronometre kayıtlarından hesaplanır.
+- 3. parçanın kural metni yayınlanmamışsa yalnızca yol haritası ve hedef çizgisini değiştirme kapalıdır, nedeni yazılır; program, grafikler ve Kronometre sekmesi etkilenmez.
 - Başlat yeni bir `acik` belge yazar; Durdur **aynı belgeyi** günceller. Kayıt bir belgeden öbürüne taşınmaz; arada kaybolamaz.
 - `surum`: her yazmada yeni, benzersiz bir damga. `onceki`: değişikliğin dayandığı damga. Kural, `onceki` sunucudaki `surum` ile aynı değilse yazmayı reddeder; bayat ekran, art arda birkaç değişiklik yapsa bile doğru kaydı ezemez.
-- Silme iki sıralı yazmadır: önce `siliniyor` işareti (aynı damga kuralıyla), sonra belgenin silinmesi. Kural, işaretsiz kaydı sildirmez.
+- Silme iki sıralı yazmadır: önce `siliniyor` işareti (aynı damga kuralıyla), sonra belgenin silinmesi. Kural, işaretsiz kaydı sildirmez. Uygulama ikisinin arasında kapanırsa silme, sonraki açılışta tamamlanır.
 - Bağlantı koptuğu için yinelenen aynı yazma reddedilmez.
 - Kural `bitis >= baslangic` koşulunu yalnızca `tamam` için arar; saati yanlış cihazın `onay` kaydı reddedilmez.
-- Gönderilmeyi bekleyen her değişiklik cihazda ayrıca bir günlüğe (localStorage) yazılır, sunucu onaylayınca silinir. Uygulama yeniden açılınca günlükte kalanlar sunucudaki kayıtla karşılaştırılır, tutmayan kullanıcıya gösterilir. Açıkken gelen ret de aynı yoldan denetlenir.
+- Gönderilmeyi bekleyen her değişiklik cihazda ayrıca bir günlüğe (localStorage) yazılır, sunucu onaylayınca silinir. Uygulama yeniden açılınca günlükte kalanlar sunucudaki kayıtla karşılaştırılır, tutmayan kullanıcıya gösterilir. Açıkken gelen ret de aynı yoldan denetlenir. Birbirinin üstüne yapılan değişikliklerin yalnız sonuncusu gösterilir; reddedilenin üstüne kurulmamış yeni bir değişiklik eskisinin uyarısını yok etmez.
 - Ekran yalnızca Firestore dinleyicisinden beslenir: kronometre ekranda göründüyse kayıt cihaza yazılmıştır.
 - Profil oluşturma çevrimiçi işlemle (transaction) yapılır; davet kodunu sunucu kuralı denetler. Kod, Firebase'e yapıştırılan kural metnindeki `davetKodu()` işlevindedir; istemci okuyamaz. Depodaki metinde yer tutucu (`KODUN`) durur, kural onu kod olarak kabul etmez.
 - Kurallar cihaz saatine bakmaz: saati yanlış bir cihazın bekleyen kaydı reddedilip kaybolmasın.
@@ -243,6 +257,6 @@ kullanicilar/{uid}/ilerleme/{id}  { hafta, tur, gun, sira, ders, ad, yer, tahmin
 Firebase'de e-postayla hesap açma herkese açıktır; davet kodu hesabı değil, **veri yazmayı** engeller. Kodsuz açılan hesap boş kalır, hiçbir şey okuyamaz ve yazamaz.
 
 ## 6. Testler
-- Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri, program yazısını okuma ve yazma, yazı değişince görevlerin eşlenmesi, görevin dakikası, haftanın sonucu.
-- Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt, bayat değişiklik ve bayat silme reddedilir, saati ters `onay` kaydı kabul edilir. Program ve işaretler için de aynısı denenir.
-- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme. Haftalık program: yapıştırma ve hatalı yazı, görevden kronometre, Ekstra, yarına taşıma, ortak Cumartesi, düzenleme, hafta silme, iki cihazda çakışma, yarım kalan yazı.
+- Birim: süre, 3 saat sınırı, gün farkı, gün gruplama, ders listeleri, program yazısını okuma ve yazma, yazı değişince görevlerin eşlenmesi, görevin dakikası, haftanın sonucu, grafiklerin hesapları, yol haritasının grupları.
+- Kurallar (Firestore emülatörü): başkasının kaydı okunamaz/yazılamaz, kodsuz yazılamaz, bozuk kayıt, bayat değişiklik ve bayat silme reddedilir, saati ters `onay` kaydı kabul edilir. Program, işaretler, yol haritası ve hedef çizgisi için de aynısı denenir.
+- Uçtan uca (Chromium + emülatör): kayıt, kronometre, kapatıp açma, internetsiz kullanım, iki cihaz arası eşitleme, bayat ekrandan durdurma ve silme, internete çıkamayan ağda açılış, 3 saat onayı, düzeltme ve silme. Haftalık program: yapıştırma ve hatalı yazı, görevden kronometre, Ekstra, yarına taşıma, ortak Cumartesi, düzenleme, hafta silme, iki cihazda çakışma, yarım kalan yazı. Grafikler: skor tablosunun sayıları, bağlı olmayan çalışma, plansız ve eksik gün, ortak Cumartesi, hedef çizgisi, haftaları karşılaştırma. Yol haritası: ekleme, işaret, düzeltme, silme, internetsiz kullanım, iki cihazda çakışma. Ayrıca eski kural metniyle açılış.

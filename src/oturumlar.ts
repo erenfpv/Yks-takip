@@ -19,6 +19,7 @@ import {
 import { db } from './firebase';
 import type { Alan } from './dersler';
 import type { OturumGirdisi } from './gunluk';
+import { tarihEkle } from './program';
 import type { BirlikteYazma } from './programlar';
 import { durdurmaSonucu, sureyiUygula, type Oturum } from './sure';
 import { gonder, yeniKimlik } from './yazma';
@@ -173,6 +174,27 @@ export function bagliOturumlariDinle(
   // Bağ "hafta/görev" biçimindedir; "0", "/" işaretinden hemen sonra gelir.
   return onSnapshot(
     query(oturumlar(uid), where('gorev', '>=', `${haftaId}/`), where('gorev', '<', `${haftaId}0`)),
+    { includeMetadataChanges: true },
+    (s) => al({ oturumlar: s.docs.map((d) => cevir(d.id, d.data())), onbellekten: s.metadata.fromCache }),
+    hata,
+  );
+}
+
+/** Verilen günlerde (ikisi de dahil) başlayan bütün kayıtlar. */
+export function gunlerinOturumlariniDinle(
+  uid: string,
+  ilkGun: string,
+  sonGun: string,
+  al: (d: Dinleme) => void,
+  hata: (e: Error) => void,
+) {
+  const geceYarisi = (gun: string) => Timestamp.fromDate(new Date(`${gun}T00:00:00`));
+  return onSnapshot(
+    query(
+      oturumlar(uid),
+      where('baslangic', '>=', geceYarisi(ilkGun)),
+      where('baslangic', '<', geceYarisi(tarihEkle(sonGun, 1))),
+    ),
     { includeMetadataChanges: true },
     (s) => al({ oturumlar: s.docs.map((d) => cevir(d.id, d.data())), onbellekten: s.metadata.fromCache }),
     hata,

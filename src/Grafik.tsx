@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { netYaz, tarihYaz, yuzdeYaz, type Sonuc } from './deneme';
 import { olcek } from './olcek';
 
@@ -18,16 +18,10 @@ interface CizgiOzelligi {
   kucuk?: boolean;
 }
 
-const UST = 10;
-const ALT = 24;
-const SAG = 10;
-
-/** Bir ölçünün denemeden denemeye gidişi. Dokunulan noktanın sayısı başlıkta yazar; dokunulmadıysa sonuncusu. */
-export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzelligi) {
+/** Kutunun eni; ekran dönünce yeniden ölçülür. */
+function useGenislik(): [RefObject<HTMLDivElement | null>, number] {
   const kap = useRef<HTMLDivElement>(null);
   const [genislik, setGenislik] = useState(0);
-  const [secili, setSecili] = useState<string | null>(null);
-
   useLayoutEffect(() => {
     const olc = () => setGenislik(kap.current!.clientWidth);
     olc();
@@ -35,6 +29,17 @@ export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzell
     izle.observe(kap.current!);
     return () => izle.disconnect();
   }, []);
+  return [kap, genislik];
+}
+
+const UST = 10;
+const ALT = 24;
+const SAG = 10;
+
+/** Bir ölçünün denemeden denemeye gidişi. Dokunulan noktanın sayısı başlıkta yazar; dokunulmadıysa sonuncusu. */
+export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzelligi) {
+  const [kap, genislik] = useGenislik();
+  const [secili, setSecili] = useState<string | null>(null);
 
   const bulunan = noktalar.findIndex((n) => n.id === secili);
   const sira = bulunan < 0 ? noktalar.length - 1 : bulunan;
@@ -128,6 +133,177 @@ export function CizgiGrafik({ baslik, noktalar, yaz, kucuk = false }: CizgiOzell
               <text x={x(0)} y={yukseklik - 6} textAnchor="middle">
                 {eksenTarihi(son.tarih)}
               </text>
+            )}
+          </svg>
+        )}
+      </div>
+    </figure>
+  );
+}
+
+export interface SutunGrubu {
+  id: string;
+  /** Sütunların altında, en çok iki satır. */
+  etiket: string[];
+  /** Dokununca başlıkta yazan. */
+  okuma: string;
+  /** Serilerin sırasıyla. null: hesaplanamıyor, sütun boş kalır. */
+  degerler: (number | null)[];
+  eksik?: boolean;
+  /** Toplam: öbürlerinden aralıklı durur. */
+  toplam?: boolean;
+}
+
+interface SutunOzelligi {
+  baslik: string;
+  /** `renk`: stil dosyasındaki sınıf. */
+  seriler: { ad: string; renk: 'mavi' | 'yesil' }[];
+  /** En az bir grup. Dokunulmadıysa sonuncusunun sayıları yazar. */
+  gruplar: SutunGrubu[];
+  yaz: (n: number) => string;
+  /** Kesikli çizgi. */
+  hedef?: number;
+  /** Eksen her zaman buraya kadar uzanır. */
+  enAz?: number;
+  /** Bunu aşan sütun burada kesilir, sayısı üstünde yazar. */
+  tavan?: number;
+}
+
+const SUTUN_UST = 18;
+const SUTUN_ALT = 36;
+const BOSLUK = 2;
+
+/** Yan yana sütunlar. Dokunulan grubun sayıları açıklamada yazar. */
+export function SutunGrafik({ baslik, seriler, gruplar, yaz, hedef, enAz = 0, tavan = Infinity }: SutunOzelligi) {
+  const [kap, genislik] = useGenislik();
+  const [secili, setSecili] = useState<string | null>(null);
+  const bulunan = gruplar.findIndex((g) => g.id === secili);
+  const sira = bulunan < 0 ? gruplar.length - 1 : bulunan;
+  const gosterilen = gruplar[sira]!;
+  const degerYaz = (d: number | null | undefined) => (d == null ? '—' : yaz(d));
+
+  const yukseklik = 210;
+  const eksen = olcek([0, enAz, hedef ?? 0, ...gruplar.flatMap((g) => g.degerler.map((d) => Math.min(d ?? 0, tavan)))], 4);
+  const sol = 12 + Math.max(...eksen.cizgiler.map((c) => yaz(c).length)) * 7;
+  const en = Math.max(0, genislik - sol);
+  const boy = yukseklik - SUTUN_UST - SUTUN_ALT;
+  const taban = SUTUN_UST + boy;
+  const y = (d: number) => taban - (Math.min(d, eksen.ust) / eksen.ust) * boy;
+
+  // Toplamın yeri biraz daha geniştir; adı sığar, günlerden ayrı durur.
+  const agirlik = (g: SutunGrubu) => (g.toplam ? 1.6 : 1);
+  const birim = en / gruplar.reduce((t, g) => t + agirlik(g), 0);
+  const orta: number[] = [];
+  gruplar.reduce((x, g) => {
+    orta.push(x + (agirlik(g) * birim) / 2);
+    return x + agirlik(g) * birim;
+  }, sol);
+  const kalinlik = Math.max(2, Math.min(seriler.length > 1 ? 14 : 22, (birim * 0.8 - BOSLUK) / seriler.length));
+  const etiketAdimi = Math.max(1, Math.ceil(24 / Math.max(1, birim)));
+
+  function sec(e: PointerEvent<SVGSVGElement>) {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const uzaklik = orta.map((o) => Math.abs(o - x));
+    setSecili(gruplar[uzaklik.indexOf(Math.min(...uzaklik))]!.id);
+  }
+
+  function tus(e: KeyboardEvent) {
+    const adim = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (adim === 0) return;
+    e.preventDefault();
+    setSecili(gruplar[Math.min(gruplar.length - 1, Math.max(0, sira + adim))]!.id);
+  }
+
+  return (
+    <figure className="grafik sutun-grafik">
+      <figcaption>
+        <span className="grafik-ad">{baslik}</span>
+        <span className="soluk grafik-okuma" aria-live="polite">
+          {gosterilen.okuma}
+        </span>
+        <span className="aciklama grafik-okuma">
+          {seriler.map((s, i) => (
+            <span key={s.ad} className="seri">
+              <span className={`renk ${s.renk}`} />
+              {s.ad} <b>{degerYaz(gosterilen.degerler[i])}</b>
+            </span>
+          ))}
+          {hedef !== undefined && (
+            <span className="seri soluk">
+              <span className="hedef-ornek" />
+              Hedef {yaz(hedef)}
+            </span>
+          )}
+        </span>
+      </figcaption>
+      <div ref={kap} style={{ height: yukseklik }}>
+        {genislik > 0 && (
+          <svg
+            width={genislik}
+            height={yukseklik}
+            role="img"
+            aria-label={`${baslik}: ${gruplar
+              .map((g) => `${g.okuma}, ${seriler.map((s, i) => `${s.ad} ${degerYaz(g.degerler[i])}`).join(', ')}`)
+              .join('; ')}`}
+            tabIndex={0}
+            onPointerDown={sec}
+            onPointerMove={sec}
+            onPointerLeave={(e) => e.pointerType === 'mouse' && setSecili(null)}
+            onBlur={() => setSecili(null)}
+            onKeyDown={tus}
+          >
+            {bulunan >= 0 && (
+              <rect
+                className="secili-grup"
+                x={orta[sira]! - (agirlik(gosterilen) * birim) / 2}
+                y={SUTUN_UST}
+                width={agirlik(gosterilen) * birim}
+                height={boy}
+              />
+            )}
+            {eksen.cizgiler.map((c) => (
+              <g key={c}>
+                <line className={c === 0 ? 'sifir' : 'izgara'} x1={sol} x2={sol + en} y1={y(c)} y2={y(c)} />
+                <text x={sol - 6} y={y(c)} dy="0.35em" textAnchor="end">
+                  {yaz(c)}
+                </text>
+              </g>
+            ))}
+            {gruplar.map((g, i) =>
+              g.degerler.map((d, s) => {
+                if (d === null || d <= 0) return null;
+                const x = orta[i]! + (s - seriler.length / 2) * (kalinlik + BOSLUK) + BOSLUK / 2;
+                const h = taban - y(d);
+                const r = Math.min(4, h, kalinlik / 2);
+                return (
+                  <g key={`${g.id}-${s}`}>
+                    <path
+                      className={`sutun-cubugu ${seriler[s]!.renk}`}
+                      d={`M${x},${taban}V${y(d) + r}q0,${-r} ${r},${-r}h${kalinlik - 2 * r}q${r},0 ${r},${r}V${taban}Z`}
+                    />
+                    {d > eksen.ust && (
+                      <text x={x + kalinlik / 2} y={SUTUN_UST - 5} textAnchor="middle">
+                        {yaz(d)}
+                      </text>
+                    )}
+                  </g>
+                );
+              }),
+            )}
+            {hedef !== undefined && (
+              <line className="hedef-cizgisi" x1={sol} x2={sol + en} y1={y(hedef)} y2={y(hedef)} />
+            )}
+            {gruplar.map(
+              (g, i) =>
+                (gruplar.length - 1 - i) % etiketAdimi === 0 && (
+                  <text key={g.id} className={g.eksik ? 'eksik' : undefined} textAnchor="middle">
+                    {g.etiket.map((e, satir) => (
+                      <tspan key={satir} x={orta[i]} y={taban + 15 + satir * 14}>
+                        {e}
+                      </tspan>
+                    ))}
+                  </text>
+                ),
             )}
           </svg>
         )}

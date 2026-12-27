@@ -189,6 +189,13 @@ export function yarininHaftasi(haftalar: Hafta[], h: Hafta, bugun: string): Haft
   return icinde(h) ? h : (haftalar.filter(icinde).at(-1) ?? null);
 }
 
+/** Emek verilmiş iş öbür haftaya taşınınca burada "Ekstra" kalır; ikinci kez taşınırsa orada iki tane olurdu. */
+export function tasinmisMi(g: Gorev, h: Hafta, hedef: Hafta, bugun: string): boolean {
+  if (hedef.id === h.id || g.tur !== 'ekstra' || !emekVar(g)) return false;
+  const gun = tarihEkle(bugun, 1);
+  return Object.values(hedef.gorevler).some((x) => x.gun === gun && x.ad === g.ad && x.ders === g.ders);
+}
+
 /** Görevi yarına taşır. Verilmiş emek çalışıldığı günde kalır. */
 export function yarinaTasi(uid: string, g: Gorev, h: Hafta, hedef: Hafta, bugun: string): Promise<boolean> {
   const gun = tarihEkle(bugun, 1);
@@ -209,20 +216,19 @@ export function yarinaTasi(uid: string, g: Gorev, h: Hafta, hedef: Hafta, bugun:
     return gonder(uid, programGirdisi('yaz', yeni, { aciklama }), islem);
   }
 
-  // Yarın öbür haftada: görev orada açılır. Emek verilmişse bu haftadaki hali de olduğu gibi kalır.
+  // Yarın öbür haftada: görev orada açılır. Emek verilmişse bu haftada da kalır; ama planı yeni haftaya
+  // geçtiği için burada "Ekstra" olur, yoksa aynı iş iki haftanın planında birden sayılırdı.
   const yeniHedef = yeniHal(hedef, { gorevler: { ...hedef.gorevler, [yeniKimlik()]: plan } });
   yazim.update(haftaBelgesi(uid, hedef.id), belgeye(yeniHedef));
   let yeniEski: Hafta | null = null;
-  if (!emekVar(g)) {
-    if (g.planda) {
-      const { [g.id]: _, ...kalan } = h.gorevler;
-      yeniEski = yeniHal(h, { gorevler: kalan });
-      yazim.update(haftaBelgesi(uid, h.id), belgeye(yeniEski));
-    }
-    if (g.kayit) {
-      yazim.update(ilerlemeBelgesi(uid, g.id), { durum: 'siliniyor', surum: yeniKimlik(), onceki: g.kayit.surum });
-      ilerlemeleriUnut(uid, [g.id]);
-    }
+  const { [g.id]: eskiPlan, ...kalan } = h.gorevler;
+  if (eskiPlan && (!emekVar(g) || tur !== 'ekstra')) {
+    yeniEski = yeniHal(h, { gorevler: emekVar(g) ? { ...kalan, [g.id]: { ...eskiPlan, tur: 'ekstra' } } : kalan });
+    yazim.update(haftaBelgesi(uid, h.id), belgeye(yeniEski));
+  }
+  if (!emekVar(g) && g.kayit) {
+    yazim.update(ilerlemeBelgesi(uid, g.id), { durum: 'siliniyor', surum: yeniKimlik(), onceki: g.kayit.surum });
+    ilerlemeleriUnut(uid, [g.id]);
   }
   const islemler = [yazim.commit()];
   if (!emekVar(g) && g.kayit) islemler.push(deleteDoc(ilerlemeBelgesi(uid, g.id)));

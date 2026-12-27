@@ -1118,3 +1118,135 @@ tr.alt th {
   gap: 0.7rem;
   overflow-wrap: anywhere;
 }
+
+/* Programın grafikleri */
+.grafik path.mavi {
+  fill: var(--grafik);
+}
+
+.grafik path.yesil {
+  fill: var(--dogru);
+}
+
+.renk.mavi {
+  background: var(--grafik);
+}
+
+.renk.yesil {
+  background: var(--dogru);
+}
+
+.sutun-grafik svg text {
+  font-size: 11px;
+}
+
+.sutun-grafik svg text.eksik {
+  fill: var(--tehlike);
+  font-weight: 650;
+}
+
+.sutun-grafik .aciklama {
+  gap: 0.2rem 1rem;
+  margin-bottom: 0.4rem;
+  white-space: normal;
+}
+
+.aciklama > .seri {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0;
+}
+
+.secili-grup {
+  fill: var(--yuzey-2);
+}
+
+.hedef-cizgisi {
+  stroke: var(--yazi);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.hedef-ornek {
+  width: 18px;
+  border-top: 2px dashed var(--yazi);
+}
+
+.kucuk-yazi {
+  font-size: 0.85rem;
+}
+
+.alti-cizili {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-decoration-color: var(--cizgi);
+  text-underline-offset: 4px;
+}
+
+table.skor {
+  width: 100%;
+}
+
+.skor th,
+.skor td {
+  padding-inline: 0.15rem;
+  vertical-align: top;
+}
+
+.skor tbody th {
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .skor {
+    font-size: 0.72rem;
+  }
+
+  .skor th,
+  .skor td {
+    padding-inline: 0.12rem;
+  }
+
+  .skor thead th {
+    font-size: 0.64rem;
+  }
+}
+
+.skor small {
+  display: block;
+  color: var(--soluk);
+}
+
+.skor .eksik > * {
+  color: var(--tehlike);
+}
+
+.skor tfoot > tr > * {
+  border-bottom: 0;
+  font-weight: 650;
+}
+
+/* Yol haritası */
+.yol-toplami {
+  gap: 0.5rem;
+}
+
+.yol-toplami strong {
+  font-size: 1.35rem;
+}
+
+.gunler .gorevler > li > .alti-cizili {
+  padding-inline: 0.5rem 0;
+}
+
+.gunler .gorevler > li:has(> .alti-cizili) {
+  padding-bottom: 0.5rem;
+}
+
+.sutun-grafik ~ .alti-cizili {
+  margin-block: -0.5rem;
+}

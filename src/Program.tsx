@@ -1,10 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { hedefiYaz } from './adimlar';
 import { bugunTarihi } from './deneme';
 import { dersAdi, type Alan } from './dersler';
 import type { useGezinme } from './gezinme';
 import { EkstraPenceresi, EmekPenceresi } from './GorevPencereleri';
-import { ilerlemeMi, programMi, reddiKapat, type Girdi, type IlerlemeGirdisi, type ProgramGirdisi } from './gunluk';
-import { useSimdi, useTekSefer, type ProgramDurumu } from './kancalar';
+import {
+  adimMi,
+  ilerlemeMi,
+  programMi,
+  reddiKapat,
+  type Girdi,
+  type IlerlemeGirdisi,
+  type ProgramGirdisi,
+} from './gunluk';
+import { useSimdi, useTekSefer, type HaftaninHali, type ProgramDurumu, type YolDurumu } from './kancalar';
 import { DurdurDugmesi, OnayKarti } from './Kronometre';
 import { baslat } from './oturumlar';
 import { Pencere } from './Pencere';
@@ -24,23 +33,27 @@ import {
   type Konu,
 } from './program';
 import { ProgramFormu } from './ProgramFormu';
+import { HaftaGrafikleri, HaftalariKarsilastir } from './ProgramGrafikleri';
 import {
   ekstraEkle,
   gorevIsaretle,
   haftayiSil,
   konuIsaretle,
   programKaydet,
+  tasinmisMi,
   yarinaTasi,
   yarininHaftasi,
 } from './programlar';
 import { TARIF, programYaz } from './programYazisi';
 import { sayacYaz, type Oturum } from './sure';
+import { AdimReddi, YolHaritasi } from './YolHaritasi';
 
 interface Ozellik {
   uid: string;
   alan: Alan;
   simdi: number;
   program: ProgramDurumu;
+  yol: YolDurumu;
   /** null: henüz okunmadı. */
   calisanlar: Oturum[] | null;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
@@ -52,7 +65,7 @@ interface Ozellik {
 }
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, calisanlar, onaylar, reddedilen, cevrimici, gezinme, tamamlandi } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, onaylar, reddedilen, cevrimici, gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
   const [secili, setSecili] = useState<string | null>(null);
@@ -130,6 +143,9 @@ export function Program(p: Ozellik) {
             duzelt={setDuzeltilen}
           />
         ))}
+        {reddedilen.filter(adimMi).map((r) => (
+          <AdimReddi key={r.adim.surum} uid={uid} r={r} yol={yol} />
+        ))}
         {onaylar.map((o) => (
           <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} tamamlandi={tamamlandi} />
         ))}
@@ -206,8 +222,24 @@ export function Program(p: Ozellik) {
               key={acik.id}
               uid={uid}
               hafta={acik}
-              gorevler={icerik.gorevler}
-              konular={icerik.konular}
+              icerik={icerik}
+              grafikler={
+                <HaftaGrafikleri
+                  hafta={acik}
+                  icerik={icerik}
+                  bugun={bugun}
+                  hedef={yol.hedef}
+                  hedefiDegistir={
+                    yol.hata
+                      ? null
+                      : (yuzde) =>
+                          hedefiYaz(uid, yuzde).catch((e) => {
+                            console.error(e);
+                            setBilgi('Hedef çizgisi kaydedilemedi; eski haline döndü.');
+                          })
+                  }
+                />
+              }
               eksik={!cevrimici && icerik.onbellekten && acik.bitis < bugun}
               bugun={bugun}
               kapali={kapali}
@@ -236,6 +268,11 @@ export function Program(p: Ozellik) {
             )}
           </div>
         </section>
+
+        <YolHaritasi uid={uid} yol={yol} cevrimici={cevrimici} />
+        {!program.hata && (
+          <HaftalariKarsilastir program={program} buHafta={buHafta} bugun={bugun} hedef={yol.hedef} cevrimici={cevrimici} />
+        )}
       </div>
 
       {g && (
@@ -360,7 +397,11 @@ function BugununGorevleri({
                       gorev={g}
                       kapali={kapali}
                       duzelt={duzelt}
-                      tasi={!g.yapildi && hedef ? () => yarinaTasi(uid, g, hafta, hedef, bugun) : null}
+                      tasi={
+                        !g.yapildi && hedef && !tasinmisMi(g, hafta, hedef, bugun)
+                          ? () => yarinaTasi(uid, g, hafta, hedef, bugun)
+                          : null
+                      }
                       tasimaSurumu={`${hafta.surum}|${g.kayit?.surum}`}
                     >
                       {calisan ? (
@@ -478,8 +519,8 @@ function GorevSatiri({
 function HaftaIcerigi({
   uid,
   hafta: h,
-  gorevler,
-  konular,
+  icerik: { gorevler, konular },
+  grafikler,
   eksik,
   bugun,
   kapali,
@@ -487,8 +528,8 @@ function HaftaIcerigi({
 }: {
   uid: string;
   hafta: Hafta;
-  gorevler: Gorev[];
-  konular: Konu[];
+  icerik: HaftaninHali;
+  grafikler: ReactNode;
   /** Eski hafta internetsiz açıldı; işaretleri bu cihazda olmayabilir. */
   eksik: boolean;
   bugun: string;
@@ -498,6 +539,7 @@ function HaftaIcerigi({
   return (
     <>
       {eksik && <p className="ikaz">İnternet yok: bu haftanın işaretleri ve dakikaları eksik görünebilir.</p>}
+      {grafikler}
       <div className="gunler">
         {haftaninGunleri(h, gorevler).map((gun) => {
           const liste = gorevler.filter((g) => g.gun === gun);
@@ -575,7 +617,7 @@ function HaftaSil({
 }: {
   uid: string;
   hafta: Hafta;
-  icerik: NonNullable<ReturnType<ProgramDurumu['icerik']>>;
+  icerik: HaftaninHali;
   calisiyor: boolean;
   kapat: () => void;
 }) {
@@ -666,6 +708,7 @@ function GorevReddi({
   const gorev = bulunan && (bulunan.planda || bulunan.kayit) ? bulunan : null;
   const haftasi = program.haftalar?.find((h) => h.id === i.hafta) ?? null;
   const acildi = program.haftalar !== null && (!haftasi || program.icerik(haftasi) !== null);
+  const bagli = program.bagliEmek(gorevBagi(i));
   const emek = (e: { yapildi: boolean; dk: number; soru: number }) =>
     [e.yapildi ? 'yapıldı' : 'yapılmadı', dkYaz(e.dk), `${e.soru} soru`].join(' · ');
 
@@ -698,19 +741,24 @@ function GorevReddi({
         <p className="soluk">Görevin haftası açılıyor…</p>
       ) : (
         <>
-          <p className="soluk">Bu görev artık programda yok.</p>
+          <p className="soluk">
+            Bu görev artık programda yok.
+            {!haftasi && !!bagli?.dk && ` Kronometreyle tuttuğun ${dkYaz(bagli.dk)} kendi gününde zaten sayılıyor.`}
+          </p>
           <button
             className="vurgulu"
-            disabled={kapali || !(haftasi ?? buHafta)}
+            disabled={kapali || !(haftasi ?? buHafta) || !bagli}
             onClick={() => {
               const { sira, ders, ad, yer, tahmini, hedefSoru, not, yapildi, yapildigiGun, elle } = i;
               const ortak = { sira, ders, ad, yer, tahmini, hedefSoru, not, yapildi, yapildigiGun, elle };
               if (haftasi) ekstraEkle(uid, { ...ortak, id: i.id, hafta: haftasi.id, gun: i.gun }, r.dk, r.soru);
               else {
-                // Yeni görevin kronometre kaydı yoktur; gösterilen dakika ve soru bugüne elle yazılır.
-                const emekli = r.dk > 0 || r.soru > 0 ? { [bugun]: { dk: r.dk, soru: r.soru } } : {};
+                // Kronometre kayıtları kendi günlerinde, göreve bağlı olmadan sayılır; bugüne kalanı yazılır.
+                const dk = Math.max(0, r.dk - bagli!.dk);
+                const soru = Math.max(0, r.soru - bagli!.soru);
+                const emekli = dk > 0 || soru > 0 ? { [bugun]: { dk, soru } } : {};
                 const yeni = { ...ortak, elle: emekli, yapildigiGun: yapildi ? bugun : '' };
-                ekstraEkle(uid, { ...yeni, hafta: buHafta!.id, gun: bugun }, r.dk, r.soru);
+                ekstraEkle(uid, { ...yeni, hafta: buHafta!.id, gun: bugun }, dk, soru);
               }
               reddiKapat(uid, i.surum);
             }}
