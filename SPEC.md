@@ -82,11 +82,11 @@ YKS'ye hazırlanan öğrenci çalışma süresini tutar, denemelerini kaydedip g
 ### 1. PARÇA: ÜÇ SEKME VE DENEMELERİM
 **Sayfa düzeni**, yukarıdan aşağıya:
 1. **Genel net grafiği:** denemelerin toplam neti, tarih sırasıyla. TYT, AYT ve branş ayrı grafiktedir.
-   - TYT toplamına Sosyal her zaman girer; grafikte "Sosyal hariç" seçimi yoktur (kullanıcının kararı).
+   - TYT toplamına Sosyal her zaman girer; "Sosyal hariç" net hiçbir yerde gösterilmez (kullanıcının kararı).
    - Bir dersi (Sosyal da olabilir) hiç girilmemiş TYT ya da AYT denemesi grafiğe konmaz, çünkü toplamı olduğundan düşük görünür. Grafiğin altında kaç denemenin bu yüzden konmadığı yazar.
    - Branşta her dersin grafiği ayrıdır; hangi dersin görüneceği seçilir.
 2. **Ders grafikleri:** her dersin bütün denemelerdeki neti ayrı grafiktedir. TYT ile AYT ayrı bakılır. Branş denemeleri de girer, noktası farklı görünür. Net yerine yüzde olarak da görülebilir.
-3. **Deneme listesi:** tarih, ad, toplam net. Sosyal'i girilmiş TYT denemesinde, burada ve denemenin kendi sayfasında "Sosyal hariç" net de yazar. Denemeye basınca kendi sayfası açılır. Listenin üstündeki "Seç" düğmesiyle birden çok deneme silinir.
+3. **Deneme listesi:** tarih, ad, toplam net. Denemeye basınca kendi sayfası açılır. Listenin üstündeki "Seç" düğmesiyle birden çok deneme silinir.
 
 **Denemenin kendi sayfası:** ders ders doğru-yanlış-boş grafiği, ders ders net grafiği, ders ders başarı yüzdesi grafiği (net / soru sayısı), altında bütün sayılar tablo hâlinde. Buradan düzeltilir ve silinir; "Sil" düğmesi en üstte, adın ve netin yanındadır, sayfa kaydırılmadan görünür. Telefonun geri hareketi listeye döndürür; formda yazılmış bir şey varsa önce sorar. Başka sekmedeyken geri hareketi yarım formu silmez, forma döndürür.
 

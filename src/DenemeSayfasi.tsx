@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  bransMi,
   girilenler,
   net,
   netYaz,
@@ -33,8 +32,7 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
 
   const dersler = sinavDersleri(sinavi(d.tur), alan);
   const satirlar = girilenler(d.sonuclar, dersler);
-  const toplam = toplamNet(d.sonuclar, dersler, true);
-  const sosyalsiz = toplamNet(d.sonuclar, dersler, false);
+  const toplam = toplamNet(d.sonuclar, dersler);
 
   return (
     <>
@@ -47,9 +45,6 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
         <p>
           <span className="buyuk">{toplam === null ? '–' : netYaz(toplam)}</span> toplam net
         </p>
-        {!bransMi(d.tur) && sosyalsiz !== null && sosyalsiz !== toplam && (
-          <p className="soluk">Sosyal hariç {netYaz(sosyalsiz)} net</p>
-        )}
         {/* Üstte durur: grafiklerin ya da uzun bir notun altında kalınca telefonda görünmüyordu. */}
         <button className="tehlike" disabled={kapali} onClick={() => setSilinecek(d)}>
           Sil

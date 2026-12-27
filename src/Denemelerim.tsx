@@ -227,7 +227,7 @@ function GenelNet({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
               {tamlar.length > 0 ? (
                 <CizgiGrafik
                   baslik={`${sinavAdi(sinav, alan)} toplam net`}
-                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler, true)!))}
+                  noktalar={tamlar.map((d) => nokta(d, toplamNet(d.sonuclar, dersler)!))}
                   yaz={netYaz}
                 />
               ) : (
@@ -391,8 +391,7 @@ function DenemeListesi({ liste, alan, kapali, ac, sil }: ListeOzelligi) {
       <ul className="deneme-listesi">
         {sirali.map((d) => {
           const dersler = sinavDersleri(sinavi(d.tur), alan);
-          const toplam = toplamNet(d.sonuclar, dersler, true);
-          const sosyalsiz = toplamNet(d.sonuclar, dersler, false);
+          const toplam = toplamNet(d.sonuclar, dersler);
           const satir = (
             <>
               <span>{d.ad}</span>
@@ -400,9 +399,6 @@ function DenemeListesi({ liste, alan, kapali, ac, sil }: ListeOzelligi) {
               <span className="soluk">
                 {tarihYaz(d.tarih)} · {turAdi(d.tur, alan)}
                 {sayilar.get(denemeAnahtari(d))! > 1 && <b className="ikaz"> · aynısı var</b>}
-              </span>
-              <span className="soluk duzelt">
-                {!bransMi(d.tur) && sosyalsiz !== null && sosyalsiz !== toplam && `Sosyal hariç ${netYaz(sosyalsiz)}`}
               </span>
             </>
           );

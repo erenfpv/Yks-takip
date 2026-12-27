@@ -116,6 +116,7 @@ test('deneme eklenir, sayfası açılır, düzeltilir, silinir; öbür cihazda d
   await kaydet(tablet);
   await expect(tablet.getByRole('row', { name: /Fen/ })).toHaveText('Fen2010469%45');
   await expect(tablet.locator('.buyuk:visible')).toHaveText('45');
+  await expect(tablet.getByText('Sosyal hariç')).toHaveCount(0);
 
   await expect(denemeler(page).first()).toContainText('45 net');
   await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 45, son 45' })).toBeVisible();
@@ -156,6 +157,7 @@ test('içe aktar: önce gösterir, hatalıyı ve var olanı atlar', async ({ pag
 
   // TYT toplamına Sosyal her zaman girer, seçimi yoktur: 31+9+23+12 = 75.
   await expect(page.getByLabel('Genel net').getByRole('button')).toHaveCount(0);
+  await expect(page.getByText('Sosyal hariç')).toHaveCount(0);
   await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 75, son 75' })).toBeVisible();
   await expect(page.getByText("Sosyal'i girilmemiş 1 deneme bu grafikte yok.")).toBeVisible();
   await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();

@@ -58,7 +58,7 @@ export function Aktar({ alan, mevcut, internetGerek, kaydet }: Ozellik) {
                   s.tarih && tarihYaz(s.tarih),
                   s.veri?.sure && `${s.veri.sure} dakika`,
                   s.veri &&
-                    `${netYaz(toplamNet(s.veri.sonuclar, sinavDersleri(sinavi(s.veri.tur), alan), true)!)} net`,
+                    `${netYaz(toplamNet(s.veri.sonuclar, sinavDersleri(sinavi(s.veri.tur), alan))!)} net`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
