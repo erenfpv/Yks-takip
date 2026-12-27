@@ -1,3 +1,4 @@
+import type { Adim, AdimVerisi } from './adim';
 import type { Deneme } from './deneme';
 import type { Ilerleme } from './program';
 import type { Oturum } from './sure';
@@ -23,16 +24,20 @@ export type ProgramGirdisi = Sessiz & {
   /** Yazı dışındaki değişiklik, örneğin taşınan görevin adı. */
   aciklama: string | null;
 };
-export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi;
+/** `temel`: değişikliğin dayandığı hal; neyin değiştirildiği buna bakılarak anlaşılır. Yeni adımda yoktur. */
+export type AdimGirdisi = { tur: 'yaz' | 'sil'; adim: Adim; temel: AdimVerisi | null };
+export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi | AdimGirdisi;
 
 export const oturumMu = (g: Girdi): g is OturumGirdisi => 'oturum' in g;
 export const denemeMi = (g: Girdi): g is DenemeGirdisi => 'deneme' in g;
 export const ilerlemeMi = (g: Girdi): g is IlerlemeGirdisi => 'ilerleme' in g;
 export const programMi = (g: Girdi): g is ProgramGirdisi => 'program' in g;
+export const adimMi = (g: Girdi): g is AdimGirdisi => 'adim' in g;
 export const sessizMi = (g: Girdi): boolean => 'sessiz' in g && g.sessiz === true;
 export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
   if (denemeMi(g)) return g.deneme;
   if (ilerlemeMi(g)) return g.ilerleme;
+  if (adimMi(g)) return g.adim;
   return programMi(g) ? g.program : g.oturum;
 }
 
@@ -128,13 +133,36 @@ export function kabulEdilmeyenler(liste: ProgramGirdisi[], kabulMu: (g: ProgramG
   return liste.filter((g) => !kabul.has(g.program.surum));
 }
 
+/**
+ * Bir kaydın (hafta dışında) denetlenen değişikliklerinden hangileri gösterilmeli? Her değişiklik kaydın
+ * bütününü taşır: birbirine dayananların yalnız sonuncusu gösterilir. Ret geldikten sonra, uyarı daha
+ * çıkmadan yapılan değişiklik eskisine dayanmaz; o zaman eskisi ayrıca gösterilir, yoksa sessizce kaybolurdu.
+ */
+export function gosterilecekRetler(liste: Girdi[], denetlenen: string[], kabulMu: (g: Girdi) => boolean): Girdi[] {
+  const belli = new Set<string>();
+  const retler: Girdi[] = [];
+  for (const g of [...liste].reverse()) {
+    const { surum } = kayitOf(g);
+    if (belli.has(surum)) continue;
+    // Denetim başladıktan sonra eklenenin sonucu daha belli değildir; dayandıklarının sonucunu o belirler.
+    if (denetlenen.includes(surum) && !kabulMu(g)) {
+      if (sessizMi(g)) continue;
+      retler.unshift(g);
+    }
+    // Kullanıcı kaydı sildiyse öncekilerin sonucu artık aranmaz.
+    if (g.tur === 'sil') break;
+    for (const s of zincir(liste, surum)) belli.add(s);
+  }
+  return retler;
+}
+
 /** Kullanıcı bu belgeleri bilerek kaldırdı; önceki değişikliklerinin sonucu artık aranmaz. */
 export function ilerlemeleriUnut(uid: string, idler: string[]): void {
   if (idler.length > 0) yaz('bekleyen', uid, (l) => l.filter((g) => !ilerlemeMi(g) || !idler.includes(g.ilerleme.id)));
 }
 
 /**
- * Aynı kayıt için yalnızca son ret gösterilir. Kaydedilemeyen deneme, görev ve program bunun
+ * Aynı kayıt için yalnızca son ret gösterilir. Kaydedilemeyen deneme, görev, adım ve program bunun
  * dışındadır: her birinin sayıları ve yazısı, kullanıcı kapatana kadar durur.
  */
 export function reddet(uid: string, girdi: Girdi): void {
@@ -171,6 +199,6 @@ export function kabulEdildi(girdi: Girdi, sunucu: { surum: string; onceki: strin
   const { surum, onceki } = kayitOf(girdi);
   // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Hafta ve görev işareti
   // iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
-  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi))) return true;
+  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi) || adimMi(girdi))) return true;
   return sunucu.surum === surum || sunucu.onceki === surum;
 }

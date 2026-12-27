@@ -9,7 +9,6 @@ import {
   gorevleriKur,
   gununEmegi,
   gununHaftasi,
-  haftaKimligi,
   haftaSonucu,
   haftaYaz,
   konulariKur,
@@ -20,36 +19,13 @@ import {
   type Ilerleme,
 } from '../../src/program';
 import { degisiklikHesapla } from '../../src/programDegisikligi';
-import { ORNEK_YAZI, TARIF, dakikaOku, programYaz, yaziyiCoz, type ProgramYazisi } from '../../src/programYazisi';
+import { ORNEK_YAZI, TARIF, dakikaOku, programYaz, yaziyiCoz } from '../../src/programYazisi';
 import type { Oturum } from '../../src/sure';
+import { coz, damgala, ilerleme, kimlikUret, kur, oturum } from './yardim';
 
-let sayac = 0;
-const kimlikUret = () => `g${sayac++}`;
-
-function coz(metin: string, acik: HaftaVerisi | null = null): ProgramYazisi {
-  const s = yaziyiCoz(metin, acik);
-  if ('hatalar' in s) throw new Error(JSON.stringify(s.hatalar));
-  return s.yazi;
-}
 const nedenler = (metin: string, acik: HaftaVerisi | null = null) => {
   const s = yaziyiCoz(metin, acik);
   return 'hatalar' in s ? s.hatalar.map((h) => `${h.no}: ${h.neden}`) : [];
-};
-const damgala = (v: HaftaVerisi): Hafta => ({ ...v, id: haftaKimligi(v), durum: 'tamam', surum: 'A', onceki: '' });
-const kur = (metin: string): Hafta =>
-  damgala(
-    degisiklikHesapla({ yazi: coz(metin), temel: null, hafta: null, gorevler: [], konular: [], kimlikUret }).yeni,
-  );
-
-const ilerleme = (h: Hafta, ad: string, ek: Partial<Ilerleme>): Ilerleme => {
-  const [id, p] = Object.entries(h.gorevler).find(([, g]) => g.ad === ad)!;
-  const { no: _, tur: __, ...plan } = p;
-  const yapildigiGun = ek.yapildi ? plan.gun : '';
-  return { ...plan, id, hafta: h.id, tur: 'gorev', yapildi: false, yapildigiGun, elle: {}, durum: 'tamam', surum: 'A', onceki: '', ...ek };
-};
-const oturum = (gorev: string, gun: string, dk: number, ek: Partial<Oturum> = {}): Oturum => {
-  const baslangic = new Date(`${gun}T15:00:00`).getTime();
-  return { id: `o${sayac++}`, dersId: 'tyt-matematik', baslangic, bitis: baslangic + dk * 60_000, durum: 'tamam', gorev, surum: 'A', onceki: '', ...ek };
 };
 
 /** Açık haftanın yazısını değiştirip uygular. `simdi`: o arada haftanın aldığı hal. */
@@ -273,6 +249,8 @@ describe('emek', () => {
     const sali = bul(gorevleriKur(tasinmis, [ilerleme(tasinmis, 'Örnek test', { elle })], oturumlar), 'Örnek test');
     expect(sali.gunluk).toEqual({ '2027-01-02': { dk: 130, soru: 0 }, '2027-01-05': { dk: 20, soru: 0 } });
     expect(elleDuzelt(sali, 145, 0, '2027-01-05')).toEqual({ '2027-01-05': { dk: 15, soru: 0 } });
+    // Hafta bittikten sonra eklenen görevin kendi gününe yazılır, ama azaltma yine en son günden düşer.
+    expect(elleDuzelt(sali, 140, 0, '2027-01-03')).toEqual({ '2027-01-05': { dk: 10, soru: 0 } });
   });
 
   it('elle eklenen emeğin günü: haftanın içindeyse bugün, değilse görevin günü', () => {

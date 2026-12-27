@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { Deneme } from '../../src/deneme';
 import {
   bekleyeneEkle,
+  gosterilecekRetler,
   ilerlemeleriUnut,
   kabulEdildi,
   kabulEdilmeyenler,
@@ -151,4 +152,40 @@ it('sessiz girdi reddedilince ikinci bir uyarı çıkmaz', () => {
   reddet('u7', g);
   expect(oku('bekleyen', 'u7')).toEqual([]);
   expect(kalan('u7')).toEqual([]);
+});
+
+it('yol haritası adımının reddi, dokunulan alanları bilmek için önceki haliyle saklanır', () => {
+  const eski = { ad: 'Örnek', grup: '', bitis: '2027-01-10', bitti: false, not: '' };
+  const yaz = (surum: string, onceki: string): Girdi => ({
+    tur: 'yaz',
+    adim: { ...eski, bitis: '2027-01-12', id: 'a', sira: 1, durum: 'tamam', surum, onceki },
+    temel: eski,
+  });
+  // Rastgele kimlikli yeni adım sunucudaysa eklenmiştir; değişiklik damgasına bakılarak anlaşılır.
+  expect(kabulEdildi(yaz('A', ''), { surum: 'C', onceki: 'B' })).toBe(true);
+  expect(kabulEdildi(yaz('B', 'A'), { surum: 'Z', onceki: 'A' })).toBe(false);
+  bekleyeneEkle('u-adim', yaz('B', 'A'));
+  reddet('u-adim', yaz('B', 'A'));
+  expect(oku('bekleyen', 'u-adim')).toEqual([]);
+  expect(oku('reddedilen', 'u-adim')).toMatchObject([{ temel: { bitis: '2027-01-10' }, adim: { bitis: '2027-01-12' } }]);
+});
+
+it('ret geldikten sonra, uyarı çıkmadan aynı kayda yeni değişiklik yapılırsa eskisi yine gösterilir', () => {
+  const g = (surum: string, onceki: string, tur: 'yaz' | 'sil' = 'yaz'): Girdi => ({
+    tur,
+    deneme: { ...deneme(surum), onceki },
+  });
+  const goster = (liste: Girdi[], denetlenen: string[], ...kabul: string[]) =>
+    gosterilecekRetler(liste, denetlenen, (x) => kabul.includes(kayitOf(x).surum)).map((x) => kayitOf(x).surum);
+  // Birbirine dayananların yalnız sonuncusu gösterilir; o kabul edildiyse hiçbiri.
+  expect(goster([g('B', 'A'), g('C', 'B')], ['B', 'C'])).toEqual(['C']);
+  expect(goster([g('B', 'A'), g('C', 'B')], ['B', 'C'], 'C')).toEqual([]);
+  // Yeni değişiklik öbür cihazın haline (X) dayanıyor: eskisi onunla kabul edilmiş sayılmaz.
+  expect(goster([g('B', 'A'), g('C', 'X')], ['B', 'C'], 'C')).toEqual(['B']);
+  expect(goster([g('B', 'A'), g('C', 'X')], ['B', 'C'])).toEqual(['B', 'C']);
+  // Yenisinin sonucu daha belli değilse yalnız ona dayanmayan gösterilir.
+  expect(goster([g('B', 'A'), g('C', 'X')], ['B'])).toEqual(['B']);
+  expect(goster([g('B', 'A'), g('C', 'B')], ['B'])).toEqual([]);
+  // Kullanıcı kaydı sildiyse öncekiler aranmaz.
+  expect(goster([g('B', 'A'), g('C', 'X', 'sil')], ['B', 'C'], 'C')).toEqual([]);
 });

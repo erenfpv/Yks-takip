@@ -174,7 +174,7 @@ export const gorevSirasi = (
 export const gorevBagi = (g: { hafta: string; id: string }): string => `${g.hafta}/${g.id}`;
 export const bagHaftasi = (bag: string): string => bag.slice(0, bag.indexOf('/'));
 
-function kronometreEmegi(oturumlar: Oturum[]): Record<string, Emek> {
+export function kronometreEmegi(oturumlar: Oturum[]): Record<string, Emek> {
   const gunler: Record<string, Emek> = {};
   for (const o of oturumlar) {
     if (o.durum !== 'tamam' || o.bitis === null) continue;
@@ -265,12 +265,12 @@ export function emekGunu(g: Gorev, bugun: string): string {
 
 /**
  * Kullanıcının yazdığı toplama göre elle düzeltmeyi hesaplar. Artış `eklenenGun`e yazılır;
- * azalış önce o günden, yetmezse en yeni günden geriye doğru düşülür.
+ * azalış emeğin bulunduğu en yeni günden geriye doğru düşülür.
  */
 export function elleDuzelt(g: Gorev, dk: number, soru: number, eklenenGun: string): Record<string, Emek> {
   const hedef: Record<string, Emek> = structuredClone(g.gunluk);
   hedef[eklenenGun] ??= { dk: 0, soru: 0 };
-  const sirali = [eklenenGun, ...Object.keys(hedef).filter((x) => x !== eklenenGun).sort().reverse()];
+  const sirali = Object.keys(hedef).sort().reverse();
   for (const [alan, yeni] of [['dk', dk], ['soru', soru]] as const) {
     let fark = yeni - emekToplami(g.gunluk, alan);
     if (fark > 0) hedef[eklenenGun]![alan] += fark;

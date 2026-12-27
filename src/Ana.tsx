@@ -6,8 +6,16 @@ import type { Alan } from './dersler';
 import { dersAdi } from './dersler';
 import { useGezinme, type Sekme } from './gezinme';
 import { SoruPenceresi } from './GorevPencereleri';
-import { denemeMi, ilerlemeMi, oturumMu, programMi, reddiKapat } from './gunluk';
-import { useCevrimici, useDenemeler, useGunluk, useKayitlar, useProgram, useSimdi } from './kancalar';
+import { adimMi, denemeMi, ilerlemeMi, oturumMu, programMi, reddiKapat } from './gunluk';
+import {
+  useCevrimici,
+  useDenemeler,
+  useGunluk,
+  useKayitlar,
+  useProgram,
+  useSimdi,
+  useYolHaritasi,
+} from './kancalar';
 import { KalanGun } from './KalanGun';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
@@ -42,6 +50,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     // Kabul edilmeyen işaretin yanında görevin şimdiki hali de gösterilir.
     ...reddedilen.filter(ilerlemeMi).map((g) => g.ilerleme.hafta),
   ]);
+  const yol = useYolHaritasi(uid);
   const birlikte: Birlikte = (eski, yeni) => {
     const g = program.gorevBul(eski.gorev);
     const e = g && elleyiKirp(g, eski, yeni);
@@ -67,7 +76,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     !!sonlar &&
     !sonlar.onbellekten &&
     (denemeler.hata || !denemeler.onbellekten) &&
-    (program.hata || !program.onbellekten);
+    (program.hata || !program.onbellekten) &&
+    (yol.hata || !yol.onbellekten);
   // Cihazdaki kopya sunucudakinden kısa olabilir: "daha eski" istendiyse ya da internetsiz silindiyse.
   const silinen = bekleyen.filter((g) => oturumMu(g) && g.tur === 'sil').length;
   const eksikOlabilir =
@@ -77,7 +87,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const isaretli: Record<Sekme, boolean> = {
     denemeler: reddedilen.some(denemeMi),
     kronometre: reddedilen.some(oturumMu),
-    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g)),
+    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g)),
   };
 
   return (
@@ -187,6 +197,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             alan={alan}
             simdi={simdi}
             program={program}
+            yol={yol}
             calisanlar={aciklar && calisanlar}
             onaylar={onaylar.filter((o) => o.gorev)}
             reddedilen={reddedilen}

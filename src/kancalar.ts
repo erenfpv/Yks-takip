@@ -1,10 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { Adim } from './adim';
+import { adimlariDinle, hedefiDinle } from './adimlar';
 import { dinle, oku, type Girdi } from './gunluk';
 import type { Deneme } from './deneme';
 import { denemeleriDinle } from './denemeler';
-import { aciklariDinle, bagliOturumlariDinle, sonlariDinle, type Dinleme } from './oturumlar';
-import { gorevBagi, gorevleriKur, konulariKur, type Gorev, type Hafta, type Ilerleme, type Konu } from './program';
+import {
+  aciklariDinle,
+  bagliOturumlariDinle,
+  gunlerinOturumlariniDinle,
+  sonlariDinle,
+  type Dinleme,
+} from './oturumlar';
+import {
+  bagHaftasi,
+  gorevBagi,
+  gorevleriKur,
+  konulariKur,
+  kronometreEmegi,
+  type Emek,
+  type Gorev,
+  type Hafta,
+  type Ilerleme,
+  type Konu,
+} from './program';
 import { haftalariDinle, ilerlemeleriDinle } from './programlar';
+import { HEDEF_YUZDE, bagsizKayitlar } from './skor';
+import type { Oturum } from './sure';
 import { kalanlariDenetle } from './yazma';
 
 /** Şu an. Süre hep bundan hesaplanır; sayaç biriktirilmez, uygulama uyusa da doğru kalır. */
@@ -124,9 +145,63 @@ export function useTekSefer(surum: string): [boolean, (is: () => Promise<boolean
   ];
 }
 
+export interface YolDurumu {
+  /** null: henüz okunmadı. */
+  adimlar: Adim[] | null;
+  /** Grafikteki hedef çizgisi, yüzde. */
+  hedef: number;
+  onbellekten: boolean;
+  /** Yeni kural metni yayınlanmamışsa yalnız yol haritası ve hedef çizgisini değiştirme kapanır. */
+  hata: boolean;
+  yenidenDene: () => void;
+}
+
+export function useYolHaritasi(uid: string): YolDurumu {
+  const [adimlar, setAdimlar] = useState<{ liste: Adim[]; onbellekten: boolean } | null>(null);
+  const [hedef, setHedef] = useState({ yuzde: HEDEF_YUZDE, onbellekten: true });
+  const [hata, setHata] = useState(false);
+  const [deneme, setDeneme] = useState(0);
+
+  useEffect(() => {
+    const hatali = (e: Error) => {
+      console.error(e);
+      setHata(true);
+    };
+    const birak = [
+      adimlariDinle(uid, (liste, onbellekten) => setAdimlar({ liste, onbellekten }), hatali),
+      hedefiDinle(uid, (yuzde, onbellekten) => setHedef({ yuzde, onbellekten }), hatali),
+    ];
+    return () => birak.forEach((b) => b());
+  }, [uid, deneme]);
+
+  return {
+    adimlar: adimlar?.liste ?? null,
+    hedef: hedef.yuzde,
+    onbellekten: !adimlar || adimlar.onbellekten || hedef.onbellekten,
+    hata,
+    yenidenDene() {
+      setHata(false);
+      setDeneme((n) => n + 1);
+    },
+  };
+}
+
 interface HaftaIcerigi {
   ilerlemeler: Ilerleme[] | null;
-  oturumlar: Dinleme['oturumlar'] | null;
+  /** Haftanın görevlerine bağlı kayıtlar. */
+  oturumlar: Oturum[] | null;
+  /** Haftanın günlerinde başlayan bütün kayıtlar. */
+  gunlerdeki: Oturum[] | null;
+  onbellekten: boolean;
+}
+
+/** Bir haftanın görevleri ve emeği. */
+export interface HaftaninHali {
+  gorevler: Gorev[];
+  konular: Konu[];
+  kayitlar: Ilerleme[];
+  /** Hiçbir göreve yazılmayan kronometre kayıtları. */
+  bagsiz: Oturum[];
   onbellekten: boolean;
 }
 
@@ -141,9 +216,11 @@ export interface ProgramDurumu {
   /** Bu haftanın görevlerini de getirir. */
   izle: (haftaId: string) => void;
   /** null: haftanın işaretleri henüz okunmadı. */
-  icerik: (h: Hafta) => { gorevler: Gorev[]; konular: Konu[]; kayitlar: Ilerleme[]; onbellekten: boolean } | null;
+  icerik: (h: Hafta) => HaftaninHali | null;
   /** Kronometre kaydının bağlı olduğu görev. */
   gorevBul: (bag: string | undefined) => Gorev | null;
+  /** Göreve bağlı kronometre kayıtlarının toplamı, haftası silinmiş olsa da. null: henüz okunmadı. */
+  bagliEmek: (bag: string) => Emek | null;
 }
 
 const hazirAnahtari = (uid: string) => `yks-takip:program-hazir:${uid}`;
@@ -158,7 +235,8 @@ function hazirOku(uid: string): boolean {
 
 /**
  * Planların hepsi, görevlerin işaretleri ise hafta hafta dinlenir: süren ve gelecek haftalar
- * (internetsiz açılışta dolu gelsin diye) ile `ek`te istenenler.
+ * (internetsiz açılışta dolu gelsin diye) ile `ek`te ve `izle` ile istenenler. Eski haftalar, gerekmeden
+ * okunmaz: Firebase'in günlük ücretsiz okuma sınırı vardır.
  *
  * `hazir` olmadan program eklenmez ve görevden kronometre başlatılmaz: kural metni eskiyse
  * göreve bağlı kronometre kaydı reddedilir ve kaybolurdu.
@@ -205,17 +283,28 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
   useEffect(() => {
     for (const id of izlenen.split(' ')) {
       if (!id || dinlenen.current.has(id)) continue;
-      const taze = { ilerleme: false, oturum: false };
+      const taze = { ilerleme: false, oturum: false, gunler: false };
       const yaz = (degisen: Partial<HaftaIcerigi>) =>
         setIcerikler((i) => ({
           ...i,
           [id]: {
-            ...(i[id] ?? { ilerlemeler: null, oturumlar: null }),
+            ...(i[id] ?? { ilerlemeler: null, oturumlar: null, gunlerdeki: null }),
             ...degisen,
-            onbellekten: !taze.ilerleme || !taze.oturum,
+            onbellekten: !taze.ilerleme || !taze.oturum || !taze.gunler,
           },
         }));
+      const [ilkGun, sonGun] = id.split('_') as [string, string];
       const birak = [
+        gunlerinOturumlariniDinle(
+          uid,
+          ilkGun,
+          sonGun,
+          ({ oturumlar, onbellekten }) => {
+            taze.gunler = !onbellekten;
+            yaz({ gunlerdeki: oturumlar });
+          },
+          hatali,
+        ),
         ilerlemeleriDinle(
           uid,
           id,
@@ -247,14 +336,15 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
   }, [uid, deneme]);
 
   const kurulu = useMemo(() => {
-    const m = new Map<string, NonNullable<ReturnType<ProgramDurumu['icerik']>>>();
+    const m = new Map<string, HaftaninHali>();
     for (const h of plan?.haftalar ?? []) {
       const i = icerikler[h.id];
-      if (!i?.ilerlemeler || !i.oturumlar) continue;
+      if (!i?.ilerlemeler || !i.oturumlar || !i.gunlerdeki) continue;
       m.set(h.id, {
         gorevler: gorevleriKur(h, i.ilerlemeler, i.oturumlar),
         konular: konulariKur(h, i.ilerlemeler),
         kayitlar: i.ilerlemeler,
+        bagsiz: bagsizKayitlar(h, plan!.haftalar, i.gunlerdeki),
         onbellekten: i.onbellekten,
       });
     }
@@ -276,6 +366,12 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
         if (g) return g;
       }
       return null;
+    },
+    bagliEmek(bag) {
+      const kayitlar = icerikler[bagHaftasi(bag)]?.oturumlar?.filter((o) => o.gorev === bag);
+      if (!kayitlar) return null;
+      const gunler = Object.values(kronometreEmegi(kayitlar));
+      return { dk: gunler.reduce((t, e) => t + e.dk, 0), soru: gunler.reduce((t, e) => t + e.soru, 0) };
     },
   };
 }

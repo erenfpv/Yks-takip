@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { programliAc, satir } from './programYardim';
 import { baslat, cevrimdisiHazir, davetKodunuKur, durdur, esitlendi, satirlar, sekme, uyeOl, yeniEposta } from './yardim';
 
 // Bütün emülatörün kuralını değiştirir; bu yüzden öteki testler bittikten sonra, sırayla ve tek başına çalışır.
@@ -77,4 +78,44 @@ test('program kuralı yapıştırılmamışsa: söylenir, kronometre çalışır
   await page.getByRole('button', { name: 'Yeniden dene' }).click();
   await expect(page.getByRole('button', { name: 'Programı düzenle' })).toBeEnabled();
   await expect(page.locator('.uyari')).toHaveCount(0);
+});
+
+test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef çizgisini değiştirme kapanır', async ({ page }) => {
+  await davetKodunuKur({ adimsiz: true });
+  const yol = page.getByRole('region', { name: 'Yol Haritası' });
+  try {
+    await programliAc(page);
+    await expect(yol.getByRole('heading', { name: 'Yol haritasına ulaşılamadı' })).toBeVisible();
+    await expect(yol.getByRole('button', { name: 'Adım ekle' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Hedef çizgisini değiştir' })).toBeDisabled();
+    // Program, grafikler ve görevden kronometre çalışır.
+    await satir(page, 'Örnek test').getByRole('checkbox').click();
+    await expect(page.locator('.sutun-grafik').first()).toContainText('Görev %23');
+    await page.getByRole('button', { name: 'Örnek tekrar: Başlat' }).click();
+    await expect(satir(page, 'Örnek tekrar').getByRole('timer')).toBeVisible();
+    await esitlendi(page);
+
+    // İnternetsiz açılışta ret bilinmez; yazılan adım bağlanınca kaybolmaz, kartta durur.
+    await cevrimdisiHazir(page);
+    await page.context().setOffline(true);
+    await page.reload();
+    await sekme(page, 'Haftalık Programım');
+    await yol.getByRole('button', { name: 'Adım ekle' }).click();
+    await page.getByRole('textbox', { name: 'Adım' }).fill('Bekleyen adım');
+    await page.getByLabel('Grup').fill('Örnek grup');
+    await page.getByRole('button', { name: 'Ekle', exact: true }).click();
+    await expect(yol.getByRole('listitem')).toContainText('Bekleyen adım');
+    await page.context().setOffline(false);
+    const ret = page.locator('.uyari').filter({ hasText: 'Yol haritasındaki değişiklik kaydedilemedi' });
+    await expect(ret).toContainText('Bekleyen adım', { timeout: 25_000 });
+    await expect(ret).toContainText('Grup: Örnek grup');
+    await expect(ret.getByRole('button', { name: 'Yeniden ekle' })).toBeDisabled();
+  } finally {
+    await davetKodunuKur();
+  }
+  await yol.getByRole('button', { name: 'Yeniden dene' }).click();
+  await page.getByRole('button', { name: 'Yeniden ekle' }).click();
+  await expect(yol.getByRole('listitem')).toContainText('Bekleyen adım');
+  await expect(page.locator('.uyari')).toHaveCount(0);
+  await esitlendi(page);
 });

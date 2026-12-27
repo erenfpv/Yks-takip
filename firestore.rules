@@ -107,6 +107,20 @@ service cloud.firestore {
         && i.onceki is string && i.onceki.size() <= 64;
     }
 
+    function adimGecerli(a) {
+      return a.keys().hasOnly(['ad', 'grup', 'bitis', 'bitti', 'not', 'sira', 'durum', 'surum', 'onceki'])
+        && a.keys().hasAll(['ad', 'grup', 'bitis', 'bitti', 'not', 'sira', 'durum', 'surum', 'onceki'])
+        && a.ad is string && a.ad.size() > 0 && a.ad.size() <= 200
+        && a.grup is string && a.grup.size() <= 60
+        && (a.bitis == '' || tarihMi(a.bitis))
+        && a.bitti is bool
+        && a.not is string && a.not.size() <= 500
+        && a.sira is int && a.sira >= 0
+        && a.durum in ['tamam', 'siliniyor']
+        && a.surum is string && a.surum.size() > 0 && a.surum.size() <= 64
+        && a.onceki is string && a.onceki.size() <= 64;
+    }
+
     // Silinmiş haftaya geç gelen işaret sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
     function haftasiVar(uid, i) {
       return i.durum == 'siliniyor'
@@ -179,6 +193,26 @@ service cloud.firestore {
           && haftasiVar(uid, request.resource.data)
           && guncelDegisiklik();
         allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /adimlar/{adimId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && adimGecerli(request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && adimGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      // Grafikteki hedef çizgisi. Kayıt değil tercihtir; son yazılan geçerlidir.
+      match /ayarlar/grafik {
+        allow read: if kendisi(uid);
+        allow create, update: if uye(uid)
+          && request.resource.data.keys().hasOnly(['hedef'])
+          && request.resource.data.hedef is int
+          && request.resource.data.hedef > 0 && request.resource.data.hedef <= 200;
       }
     }
   }

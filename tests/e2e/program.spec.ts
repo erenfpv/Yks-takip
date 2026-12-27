@@ -1,12 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  DK,
+  PAZARTESI,
+  PROGRAM,
+  gun,
+  gunluk,
+  haftalik,
+  ikinciCihaz,
+  kaydet,
+  kutu,
+  ozetiAc,
+  programYaz,
+  programliAc,
+  saat,
+  satir,
+} from './programYardim';
+import {
   baslat,
   cevrimdisiHazir,
-  cihaz,
   davetKodunuKur,
   durdur,
   esitlendi,
-  girisYap,
   kapatAc,
   satirlar,
   sekme,
@@ -14,69 +28,7 @@ import {
   yeniEposta,
 } from './yardim';
 
-const DK = 60_000;
-// 4 Ocak 2027 Pazartesi. Bütün program örnekleri uydurmadır.
-const PAZARTESI = Date.parse('2027-01-04T10:00:00+03:00');
-const PROGRAM = `HAFTA: 02.01.2027 - 09.01.2027
-
-GÜN: 04.01.2027 Pazartesi | en az 3 saat
-0 | Geometri | Örnek sayfalar | 40 dk | - | Hedef | Okul
-1 | TYT Matematik | Örnek test | 45 dk | 25 soru | Hedef | Ev | akşam
-2 | Kimya | Örnek tekrar | 60 dk | - | Hedef | Ev
-3 | TYT Fizik | Fazla sorular | 25 dk | - | Yetişirse | Ev
-
-GÜN: 05.01.2027 Salı | en az 2 saat
-1 | AYT Fizik | Salı işi | 50 dk | 20 soru | Hedef | Ev
-
-KONU HEDEFLERİ
-- Örnek konu bitecek
-
-KURALLAR
-- Örnek kural
-
-KAYNAKLAR
-- Örnek kitap`;
-
 test.beforeAll(() => davetKodunuKur());
-
-const gunluk = (p: Page) => p.getByRole('region', { name: 'Günlük Hedeflerim' });
-const haftalik = (p: Page) => p.getByRole('region', { name: 'Haftalık Program', exact: true });
-const satir = (p: Page, ad: string) => gunluk(p).getByRole('listitem').filter({ hasText: ad });
-const gun = (p: Page, ad: string) => haftalik(p).locator('details').filter({ hasText: ad });
-const kutu = (p: Page) => p.getByLabel('Program yazısı');
-const saat = (p: Page, ms: number) => p.clock.setFixedTime(ms);
-
-async function ozetiAc(p: Page, metin: string | ((eski: string) => string)) {
-  await p.getByRole('button', { name: 'Programı düzenle' }).click();
-  await kutu(p).fill(typeof metin === 'string' ? metin : metin(await kutu(p).inputValue()));
-  await p.getByRole('button', { name: 'Özeti göster' }).click();
-}
-const kaydet = async (p: Page) => {
-  await p.getByRole('button', { name: 'Kaydet', exact: true }).click();
-  await expect(gunluk(p)).toBeVisible();
-};
-async function programYaz(p: Page, metin: string | ((eski: string) => string)) {
-  await ozetiAc(p, metin);
-  await kaydet(p);
-}
-
-async function programliAc(p: Page, metin = PROGRAM, simdi = PAZARTESI): Promise<string> {
-  const eposta = yeniEposta();
-  await saat(p, simdi);
-  await uyeOl(p, eposta);
-  await sekme(p, 'Haftalık Programım');
-  await programYaz(p, metin);
-  return eposta;
-}
-
-async function ikinciCihaz(...[browser, eposta]: [Parameters<typeof cihaz>[0], string]) {
-  const c = await cihaz(browser);
-  await saat(c.sayfa, PAZARTESI);
-  await girisYap(c.sayfa, eposta);
-  await sekme(c.sayfa, 'Haftalık Programım');
-  await expect(satir(c.sayfa, 'Örnek test')).toBeVisible();
-  return c;
-}
 
 test('program yapıştırılır: hata satırıyla söylenir, özet gösterilir, günler oluşur, öbür cihazda görünür', async ({
   page,
@@ -280,7 +232,7 @@ test('3 saati geçen görev kronometresi onaylanınca göreve yazılır', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(satir(page, 'Örnek tekrar')).not.toContainText('çalışıldı');
   await page.getByRole('button', { name: 'Düzelt ya da sil' }).click();
-  await page.getByLabel('Saat').fill('1');
+  await page.getByRole('spinbutton', { name: 'Saat' }).fill('1');
   await page.getByLabel('Dakika').fill('10');
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(page.getByRole('dialog')).toContainText('1 sa 10 dk göreve eklendi.');
