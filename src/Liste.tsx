@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dersAdi, type Alan } from './dersler';
 import { Duzenle } from './Duzenle';
+import type { Birlikte } from './oturumlar';
 import { dakikaYaz, gunAdi, gunlereAyir, saatYaz, sureYaz, type Oturum } from './sure';
 
 interface Ozellik {
@@ -13,9 +14,10 @@ interface Ozellik {
   /** Cihazdaki kopyadan geldi; daha eskileri sunucuda olabilir. */
   eksikOlabilir: boolean;
   dahaFazla: () => void;
+  birlikte: Birlikte;
 }
 
-export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla }: Ozellik) {
+export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFazla, birlikte }: Ozellik) {
   const [secili, setSecili] = useState<Oturum | null>(null);
   const dahaVar = (oturumlar?.length ?? 0) > adet;
   const gunler = useMemo(() => gunlereAyir((oturumlar ?? []).slice(0, adet)), [oturumlar, adet]);
@@ -51,7 +53,16 @@ export function Liste({ uid, alan, simdi, oturumlar, adet, eksikOlabilir, dahaFa
       ))}
       {dahaVar && <button onClick={dahaFazla}>Daha eskileri göster</button>}
       {!dahaVar && eksikOlabilir && <p className="soluk">Daha eski kayıtlar internet gelince görünür.</p>}
-      {secili && <Duzenle key={secili.surum} uid={uid} alan={alan} oturum={secili} kapat={() => setSecili(null)} />}
+      {secili && (
+        <Duzenle
+          key={secili.surum}
+          uid={uid}
+          alan={alan}
+          oturum={secili}
+          birlikte={birlikte}
+          kapat={() => setSecili(null)}
+        />
+      )}
     </div>
   );
 }

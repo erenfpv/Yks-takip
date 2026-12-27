@@ -190,7 +190,8 @@ export function celiskiler(sonuclar: Sonuclar, dersler: DenemeDersi[]): string[]
   return uyarilar;
 }
 
-const adAnahtari = (ad: string): string => ad.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+/** Büyük/küçük harf ve fazla boşluk fark etmez. */
+export const adAnahtari = (ad: string): string => ad.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
 
 /** Aynı tür, tarih ve ad aynı deneme demektir. */
 export function denemeAnahtari(d: Pick<DenemeVerisi, 'tur' | 'tarih' | 'ad'>): string {

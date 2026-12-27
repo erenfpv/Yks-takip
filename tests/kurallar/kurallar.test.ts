@@ -12,9 +12,12 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 
@@ -275,4 +278,188 @@ it('bozuk deneme reddedilir', async () => {
   const dolu = { ...deneme, tur: 'tyt-brans', ad: 'a'.repeat(100), not: 'ş'.repeat(2000), sure: 1440, sonuclar };
   await assertSucceeds(setDoc(doc(db('ali'), D_YOL), dolu));
   await assertSucceeds(updateDoc(doc(db('ali'), D_YOL), { durum: 'siliniyor', surum: 'B', onceki: 'A' }));
+});
+
+const H_ID = '2027-01-02_2027-01-09';
+const H_YOL = `kullanicilar/ali/haftalar/${H_ID}`;
+const planGorevi = (ek: object = {}) => ({
+  gun: '2027-01-04',
+  sira: 1,
+  no: 0,
+  ders: 'Fizik',
+  ad: 'Örnek test',
+  tur: 'hedef',
+  yer: 'ev',
+  tahmini: 45,
+  hedefSoru: 25,
+  not: '',
+  ...ek,
+});
+const hafta = {
+  baslangic: '2027-01-02',
+  bitis: '2027-01-09',
+  gunler: { '2027-01-04': 120 },
+  gorevler: { g1: planGorevi() },
+  konular: { k1: { sira: 0, ad: 'Örnek konu' } },
+  kurallar: 'Örnek kural',
+  kaynaklar: '',
+  durum: 'tamam',
+  surum: 'A',
+  onceki: '',
+};
+const I_YOL = 'kullanicilar/ali/ilerleme/g1';
+const ilerleme = {
+  hafta: H_ID,
+  tur: 'gorev',
+  gun: '2027-01-04',
+  sira: 1,
+  ders: 'Fizik',
+  ad: 'Örnek test',
+  yer: 'ev',
+  tahmini: 45,
+  hedefSoru: 25,
+  not: '',
+  yapildi: true,
+  yapildigiGun: '2027-01-05',
+  elle: { '2027-01-04': { dk: 30, soru: 10 } },
+  durum: 'tamam',
+  surum: 'A',
+  onceki: '',
+};
+
+it('göreve bağlı kronometre kaydı ve sorusu geçer; bozuk bağ geçmez', async () => {
+  const b = doc(db('ali'), YOL);
+  const bagli = { ...acik, gorev: `${H_ID}/g1` };
+  await assertSucceeds(setDoc(b, bagli));
+  await assertSucceeds(updateDoc(b, { ...acik, bitis: t(11), durum: 'tamam', surum: 'B', onceki: 'A' }));
+  await assertSucceeds(updateDoc(b, { soru: 20, surum: 'C', onceki: 'B' }));
+  await assertSucceeds(getDocs(query(collection(db('ali'), 'kullanicilar/ali/oturumlar'), where('gorev', '>=', H_ID))));
+  const c = doc(db('ali'), 'kullanicilar/ali/oturumlar/o2');
+  // Uygulamanın kabul ettiği en uzun ders adı kurala da uyar.
+  await assertSucceeds(setDoc(c, { ...bagli, dersId: 'ş'.repeat(40) }));
+  for (const ek of [{ gorev: '' }, { gorev: 5 }, { gorev: 'x'.repeat(101) }, { soru: -1 }, { soru: '20' }, { soru: 2001 }]) {
+    await assertFails(setDoc(doc(db('ali'), 'kullanicilar/ali/oturumlar/o3'), { ...bagli, ...ek }));
+  }
+});
+
+it('hafta: ekle, değiştir, işaretle, sil; bayat değişiklik ve ikinci kez açma reddedilir', async () => {
+  const b = doc(db('ali'), H_YOL);
+  await assertSucceeds(setDoc(b, hafta));
+  await assertSucceeds(setDoc(b, hafta));
+  await assertFails(setDoc(b, { ...hafta, surum: 'X' }));
+  await assertSucceeds(updateDoc(b, { kurallar: '', surum: 'B', onceki: 'A' }));
+  await assertFails(updateDoc(b, { kurallar: 'Bayat', surum: 'X', onceki: 'A' }));
+  await assertFails(deleteDoc(b));
+  await assertSucceeds(updateDoc(b, { durum: 'siliniyor', surum: 'C', onceki: 'B' }));
+  await assertSucceeds(deleteDoc(b));
+});
+
+it('bozuk hafta reddedilir, en dolu hafta geçer', async () => {
+  const b = doc(db('ali'), H_YOL);
+  const bozuk = [
+    { baslangic: '02.01.2027' },
+    { bitis: '2027-01-10' },
+    { gorevler: [] },
+    { konular: 'x' },
+    { gunler: null },
+    { kurallar: 5 },
+    { kaynaklar: 'a'.repeat(20_001) },
+    { durum: 'acik' },
+    { surum: '' },
+    { onceki: 'Z' },
+    { fazla: 1 },
+  ];
+  for (const x of bozuk) await assertFails(setDoc(b, { ...hafta, ...x }));
+  const ters = { ...hafta, baslangic: '2027-01-09', bitis: '2027-01-02' };
+  await assertFails(setDoc(doc(db('ali'), 'kullanicilar/ali/haftalar/2027-01-09_2027-01-02'), ters));
+  const { kurallar: _, ...eksik } = hafta;
+  await assertFails(setDoc(b, eksik));
+
+  const gorevler = Object.fromEntries(
+    Array.from({ length: 300 }, (_, i) => [`g${i}`, planGorevi({ ders: 'ş'.repeat(40), ad: 'ş'.repeat(200), not: 'ş'.repeat(500) })]),
+  );
+  const konular = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, { sira: i, ad: 'ş'.repeat(200) }]));
+  const yazi = 'ş'.repeat(20_000);
+  await assertSucceeds(setDoc(b, { ...hafta, gorevler, konular, kurallar: yazi, kaynaklar: yazi }));
+});
+
+it('işaret: ekle, düzelt, sil; bayat olan ve ikinci cihazın açtığı reddedilir', async () => {
+  await sunucuda(H_YOL, hafta);
+  const b = doc(db('ali'), I_YOL);
+  await assertSucceeds(setDoc(b, ilerleme));
+  await assertFails(setDoc(b, { ...ilerleme, yapildi: false, yapildigiGun: '', surum: 'X' }));
+  await assertSucceeds(updateDoc(b, { yapildi: false, yapildigiGun: '', elle: {}, surum: 'B', onceki: 'A' }));
+  await assertFails(updateDoc(b, { yapildi: true, yapildigiGun: '2027-01-05', surum: 'X', onceki: 'A' }));
+  await assertFails(deleteDoc(b));
+  await assertSucceeds(updateDoc(b, { durum: 'siliniyor', surum: 'C', onceki: 'B' }));
+  await assertSucceeds(deleteDoc(b));
+  const konu = { ...ilerleme, tur: 'konu', gun: '', ders: '', ad: 'Örnek konu', tahmini: null, hedefSoru: null, elle: {} };
+  await assertSucceeds(setDoc(doc(db('ali'), 'kullanicilar/ali/ilerleme/k1'), konu));
+});
+
+it('silinmiş haftaya geç gelen işaret reddedilir; hafta silinince kalan işaret silinebilir', async () => {
+  const b = doc(db('ali'), I_YOL);
+  await assertFails(setDoc(b, ilerleme));
+  await sunucuda(I_YOL, ilerleme);
+  await assertFails(updateDoc(b, { yapildi: false, yapildigiGun: '', surum: 'B', onceki: 'A' }));
+  await assertSucceeds(updateDoc(b, { durum: 'siliniyor', surum: 'B', onceki: 'A' }));
+  await assertSucceeds(deleteDoc(b));
+});
+
+it('bozuk işaret reddedilir', async () => {
+  await sunucuda(H_YOL, hafta);
+  const bozuk = [
+    { hafta: '../veli' },
+    { tur: 'baska' },
+    { gun: '' },
+    { sira: -1 },
+    { ders: 'x'.repeat(41) },
+    { ad: '' },
+    { ad: 'x'.repeat(201) },
+    { yer: 'kafe' },
+    { tahmini: 0 },
+    { hedefSoru: '25' },
+    { not: 'x'.repeat(501) },
+    { yapildi: 'evet' },
+    { yapildigiGun: '' },
+    { yapildigiGun: 'Salı' },
+    { yapildi: false },
+    { elle: 5 },
+    { durum: 'acik' },
+    { surum: '' },
+    { onceki: 'Z' },
+    { fazla: 1 },
+  ];
+  for (const x of bozuk) await assertFails(setDoc(doc(db('ali'), I_YOL), { ...ilerleme, ...x }));
+});
+
+it('programı yalnızca sahibi görür ve değiştirir; üye olmayan yazamaz', async () => {
+  await sunucuda(H_YOL, hafta);
+  await sunucuda(I_YOL, ilerleme);
+  await assertSucceeds(getDocs(collection(db('ali'), 'kullanicilar/ali/haftalar')));
+  await assertSucceeds(getDocs(collection(db('ali'), 'kullanicilar/ali/ilerleme')));
+  for (const baskasi of [db('veli'), girissiz()]) {
+    for (const [yol, veri] of [[H_YOL, hafta], [I_YOL, ilerleme]] as const) {
+      await assertFails(getDoc(doc(baskasi, yol)));
+      await assertFails(setDoc(doc(baskasi, yol), veri));
+      await assertFails(updateDoc(doc(baskasi, yol), { durum: 'siliniyor', surum: 'B', onceki: 'A' }));
+      await assertFails(deleteDoc(doc(baskasi, yol)));
+    }
+    await assertFails(getDocs(collection(baskasi, 'kullanicilar/ali/haftalar')));
+    await assertFails(getDocs(collection(baskasi, 'kullanicilar/ali/ilerleme')));
+  }
+  await assertFails(setDoc(doc(db('yeni'), `kullanicilar/yeni/haftalar/${H_ID}`), hafta));
+  await assertFails(setDoc(doc(db('yeni'), 'kullanicilar/yeni/ilerleme/g1'), ilerleme));
+});
+
+it('plan reddedilirse aynı anda gönderilen işaret silmesi de olmaz', async () => {
+  await sunucuda(H_YOL, { ...hafta, surum: 'B', onceki: 'A' });
+  await sunucuda(I_YOL, ilerleme);
+  const ali = db('ali');
+  const yazim = writeBatch(ali);
+  yazim.update(doc(ali, H_YOL), { gorevler: {}, surum: 'X', onceki: 'A' });
+  yazim.update(doc(ali, I_YOL), { durum: 'siliniyor', surum: 'X', onceki: 'A' });
+  await assertFails(yazim.commit());
+  await assertFails(deleteDoc(doc(ali, I_YOL)));
+  await assertSucceeds(getDoc(doc(ali, I_YOL)));
 });

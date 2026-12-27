@@ -54,7 +54,7 @@ interface Ozellik {
   mevcut: Deneme[];
   kaydet: (veri: DenemeVerisi) => void;
   vazgec: () => void;
-  kirliBildir: (k: boolean) => void;
+  kirliBildir: (sekme: 'denemeler', k: boolean) => void;
 }
 
 export function DenemeFormu({ alan, eski, ilk, mevcut, kaydet, vazgec, kirliBildir }: Ozellik) {
@@ -76,8 +76,8 @@ export function DenemeFormu({ alan, eski, ilk, mevcut, kaydet, vazgec, kirliBild
 
   const kirli = JSON.stringify(form) !== JSON.stringify(ilkForm);
   useEffect(() => {
-    kirliBildir(kirli);
-    return () => kirliBildir(false);
+    kirliBildir('denemeler', kirli);
+    return () => kirliBildir('denemeler', false);
   }, [kirli, kirliBildir]);
   useEffect(() => {
     if (hatalar.length > 0) hataKutusu.current?.scrollIntoView({ block: 'center' });

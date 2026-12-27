@@ -7,6 +7,10 @@ export interface Oturum {
   baslangic: number;
   bitis: number | null;
   durum: Durum;
+  /** Haftalık programdaki bir görev için başlatıldıysa: "hafta kimliği/görev kimliği". */
+  gorev?: string;
+  /** Göreve bağlı kayıtta çözülen soru. */
+  soru?: number;
   surum: string;
   onceki: string;
 }

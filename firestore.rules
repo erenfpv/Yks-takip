@@ -29,12 +29,15 @@ service cloud.firestore {
     }
 
     function oturumGecerli(o) {
-      return o.keys().hasOnly(['dersId', 'baslangic', 'bitis', 'durum', 'surum', 'onceki'])
+      return o.keys().hasOnly(['dersId', 'baslangic', 'bitis', 'durum', 'surum', 'onceki', 'gorev', 'soru'])
         && o.keys().hasAll(['dersId', 'baslangic', 'bitis', 'durum', 'surum', 'onceki'])
         && o.dersId is string && o.dersId.size() > 0 && o.dersId.size() <= 40
         && o.baslangic is timestamp
         && o.surum is string && o.surum.size() > 0 && o.surum.size() <= 64
         && o.onceki is string && o.onceki.size() <= 64
+        // Yalnızca haftalık programdaki bir göreve bağlı kayıtta bulunur.
+        && (!('gorev' in o) || (o.gorev is string && o.gorev.size() > 0 && o.gorev.size() <= 100))
+        && (!('soru' in o) || (o.soru is int && o.soru >= 0 && o.soru <= 2000))
         && (
           (o.durum == 'acik' && o.bitis == null)
           || (o.durum == 'onay' && o.bitis is timestamp)
@@ -58,6 +61,56 @@ service cloud.firestore {
         && d.durum in ['tamam', 'siliniyor']
         && d.surum is string && d.surum.size() > 0 && d.surum.size() <= 64
         && d.onceki is string && d.onceki.size() <= 64;
+    }
+
+    function tarihMi(t) {
+      return t is string && t.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    function haftaGecerli(id, h) {
+      return h.keys().hasOnly(['baslangic', 'bitis', 'gunler', 'gorevler', 'konular', 'kurallar', 'kaynaklar',
+          'durum', 'surum', 'onceki'])
+        && h.keys().hasAll(['baslangic', 'bitis', 'gunler', 'gorevler', 'konular', 'kurallar', 'kaynaklar',
+          'durum', 'surum', 'onceki'])
+        && tarihMi(h.baslangic) && tarihMi(h.bitis) && h.baslangic < h.bitis
+        && id == h.baslangic + '_' + h.bitis
+        && h.gunler is map && h.gunler.size() <= 20
+        // Görevlere tek tek bakılmaz: dolu bir haftada Firebase'in işlem sınırı aşılır.
+        && h.gorevler is map && h.gorevler.size() <= 600
+        && h.konular is map && h.konular.size() <= 200
+        && h.kurallar is string && h.kurallar.size() <= 20000
+        && h.kaynaklar is string && h.kaynaklar.size() <= 20000
+        && h.durum in ['tamam', 'siliniyor']
+        && h.surum is string && h.surum.size() > 0 && h.surum.size() <= 64
+        && h.onceki is string && h.onceki.size() <= 64;
+    }
+
+    function ilerlemeGecerli(i) {
+      return i.keys().hasOnly(['hafta', 'tur', 'gun', 'sira', 'ders', 'ad', 'yer', 'tahmini', 'hedefSoru', 'not',
+          'yapildi', 'yapildigiGun', 'elle', 'durum', 'surum', 'onceki'])
+        && i.keys().hasAll(['hafta', 'tur', 'gun', 'sira', 'ders', 'ad', 'yer', 'tahmini', 'hedefSoru', 'not',
+          'yapildi', 'yapildigiGun', 'elle', 'durum', 'surum', 'onceki'])
+        && i.hafta is string && i.hafta.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && ((i.tur == 'gorev' && tarihMi(i.gun)) || (i.tur == 'konu' && i.gun == ''))
+        && i.sira is int && i.sira >= 0
+        && i.ders is string && i.ders.size() <= 40
+        && i.ad is string && i.ad.size() > 0 && i.ad.size() <= 200
+        && i.yer in ['ev', 'okul']
+        && (i.tahmini == null || (i.tahmini is int && i.tahmini > 0 && i.tahmini <= 1440))
+        && (i.hedefSoru == null || (i.hedefSoru is int && i.hedefSoru > 0 && i.hedefSoru <= 2000))
+        && i.not is string && i.not.size() <= 500
+        && i.yapildi is bool
+        && ((i.yapildi && tarihMi(i.yapildigiGun)) || (!i.yapildi && i.yapildigiGun == ''))
+        && i.elle is map && i.elle.size() <= 40
+        && i.durum in ['tamam', 'siliniyor']
+        && i.surum is string && i.surum.size() > 0 && i.surum.size() <= 64
+        && i.onceki is string && i.onceki.size() <= 64;
+    }
+
+    // Silinmiş haftaya geç gelen işaret sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
+    function haftasiVar(uid, i) {
+      return i.durum == 'siliniyor'
+        || exists(/databases/$(database)/documents/kullanicilar/$(uid)/haftalar/$(i.hafta));
     }
 
     // Değişiklik, sunucudaki son hale dayanmıyorsa reddedilir. Bağlantı koptuğu için
@@ -100,6 +153,30 @@ service cloud.firestore {
           && request.resource.data.onceki == '';
         allow update: if uye(uid)
           && denemeGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /haftalar/{haftaId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && haftaGecerli(haftaId, request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && haftaGecerli(haftaId, request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /ilerleme/{gorevId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && ilerlemeGecerli(request.resource.data)
+          && haftasiVar(uid, request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && ilerlemeGecerli(request.resource.data)
+          && haftasiVar(uid, request.resource.data)
           && guncelDegisiklik();
         allow delete: if uye(uid) && silinebilir();
       }

@@ -1,6 +1,21 @@
 import { collection, doc, getDocFromServer, waitForPendingWrites } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import { bekleyendenCikar, bekleyeneEkle, kabulEdildi, kayitOf, oku, reddet, type Girdi } from './gunluk';
+import {
+  bekleyendenCikar,
+  bekleyeneEkle,
+  denemeMi,
+  ilerlemeMi,
+  kabulEdildi,
+  kabulEdilmeyenler,
+  kabulYaz,
+  kayitOf,
+  oku,
+  oturumMu,
+  programMi,
+  reddet,
+  sessizMi,
+  type Girdi,
+} from './gunluk';
 
 /** Rastgele, benzersiz kimlik. */
 export const yeniKimlik = () => doc(collection(db, '_')).id;
@@ -8,7 +23,8 @@ export const yeniKimlik = () => doc(collection(db, '_')).id;
 const hataKodu = (hata: unknown) => (hata as { code?: unknown } | null)?.code;
 
 function belgesi(uid: string, g: Girdi) {
-  return doc(db, 'kullanicilar', uid, 'deneme' in g ? 'denemeler' : 'oturumlar', kayitOf(g).id);
+  const yer = denemeMi(g) ? 'denemeler' : ilerlemeMi(g) ? 'ilerleme' : programMi(g) ? 'haftalar' : 'oturumlar';
+  return doc(db, 'kullanicilar', uid, yer, kayitOf(g).id);
 }
 
 /**
@@ -19,7 +35,7 @@ export async function gonder(uid: string, girdi: Girdi, islem: Promise<unknown>)
   bekleyeneEkle(uid, girdi);
   try {
     await islem;
-    bekleyendenCikar(uid, kayitOf(girdi).surum);
+    kabulYaz(uid, kayitOf(girdi).surum);
     return true;
   } catch (hata) {
     console.error(hata);
@@ -60,25 +76,42 @@ export async function kalanlariDenetle(uid: string): Promise<void> {
 
 async function birKaydiDenetle(uid: string, id: string, girdi: Girdi, kalan: Girdi[]): Promise<void> {
   const surumler = kalan.filter((g) => kayitOf(g).id === id).map((g) => kayitOf(g).surum);
-  // Günlükten çıktıysa sonucu zaten belli; yeni bir değişiklik eklendiyse sonucu o belirler.
-  const sonucuBelirsiz = () => {
-    const simdiki = oku('bekleyen', uid).filter((g) => kayitOf(g).id === id);
-    return simdiki.length > 0 && simdiki.every((g) => surumler.includes(kayitOf(g).surum));
-  };
-  if (sonucuBelirsiz()) {
-    let kabul: boolean;
-    try {
-      const belge = await getDocFromServer(belgesi(uid, girdi));
-      const v = belge.data();
-      kabul = kabulEdildi(girdi, v ? { surum: v.surum, onceki: v.onceki } : null);
-    } catch (e) {
-      // Denemeler okunamıyorsa kural metni eskidir: yazma da kabul edilmemiştir.
-      // O sırada hesaptan çıkıldıysa okuma bu yüzden reddedilir; sonuç bilinmez.
-      const girisli = auth.currentUser?.uid === uid;
-      if (!('deneme' in girdi) || !girisli || hataKodu(e) !== 'permission-denied') throw e;
-      kabul = false;
+  const bekleyenler = () => oku('bekleyen', uid).filter((g) => kayitOf(g).id === id);
+
+  if (programMi(girdi)) {
+    if (!bekleyenler().some((g) => surumler.includes(kayitOf(g).surum))) return;
+    const kabulMu = await sunucuyaSor(uid, girdi);
+    for (const g of kabulEdilmeyenler(bekleyenler().filter(programMi), kabulMu)) {
+      // Denetim başladıktan sonra eklenenin sonucu daha belli değildir.
+      if (surumler.includes(g.program.surum)) reddet(uid, g);
     }
-    if (sonucuBelirsiz() && !kabul) reddet(uid, girdi);
+  } else {
+    // Günlükten çıktıysa sonucu zaten belli; yeni bir değişiklik eklendiyse sonucu o belirler.
+    const sonucuBelirsiz = () => {
+      const simdiki = bekleyenler();
+      return simdiki.length > 0 && simdiki.every((g) => surumler.includes(kayitOf(g).surum));
+    };
+    if (sonucuBelirsiz()) {
+      const kabulMu = await sunucuyaSor(uid, girdi);
+      if (sonucuBelirsiz() && !kabulMu(girdi)) {
+        const gosterilecek = bekleyenler().findLast((g) => !sessizMi(g));
+        if (gosterilecek && !kabulMu(gosterilecek)) reddet(uid, gosterilecek);
+      }
+    }
   }
   for (const s of surumler) bekleyendenCikar(uid, s);
+}
+
+/** Sunucudaki kayda bakar; dönen işlev bir değişikliğin kabul edilip edilmediğini söyler. */
+async function sunucuyaSor(uid: string, girdi: Girdi): Promise<(g: Girdi) => boolean> {
+  try {
+    const v = (await getDocFromServer(belgesi(uid, girdi))).data();
+    return (g) => kabulEdildi(g, v ? { surum: v.surum, onceki: v.onceki } : null);
+  } catch (e) {
+    // Deneme ya da program okunamıyorsa kural metni eskidir: yazma da kabul edilmemiştir.
+    // O sırada hesaptan çıkıldıysa okuma bu yüzden reddedilir; sonuç bilinmez.
+    const girisli = auth.currentUser?.uid === uid;
+    if (oturumMu(girdi) || !girisli || hataKodu(e) !== 'permission-denied') throw e;
+    return () => false;
+  }
 }

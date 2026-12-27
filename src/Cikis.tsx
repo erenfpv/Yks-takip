@@ -1,17 +1,18 @@
 import { signOut } from 'firebase/auth';
 import { useEffect, useRef, useState } from 'react';
 import { auth } from './firebase';
+import type { Sekme } from './gezinme';
 import { hepsiGonderildi } from './oturumlar';
 import { Pencere } from './Pencere';
 
 interface Ozellik {
   eposta: string;
-  /** Denemelerim'de kaydedilmemiş form var. */
-  yarimForm: boolean;
+  /** Kaydedilmemiş yazısı olan sekmeler. */
+  yarimlar: Sekme[];
   kapat: () => void;
 }
 
-export function Cikis({ eposta, yarimForm, kapat }: Ozellik) {
+export function Cikis({ eposta, yarimlar, kapat }: Ozellik) {
   const [durum, setDurum] = useState<'sor' | 'bekle' | 'uyar'>('sor');
 
   // Beklerken "Vazgeç" denirse çıkış yapılmaz.
@@ -46,7 +47,12 @@ export function Cikis({ eposta, yarimForm, kapat }: Ozellik) {
       ) : (
         <p className="soluk">Yeniden girmek için internet gerekir.</p>
       )}
-      {yarimForm && <p className="hata">Denemelerim'de kaydetmediğin bir form var. Çıkarsan yazdıkların kaybolur.</p>}
+      {yarimlar.includes('denemeler') && (
+        <p className="hata">Denemelerim'de kaydetmediğin bir form var. Çıkarsan yazdıkların kaybolur.</p>
+      )}
+      {yarimlar.includes('program') && (
+        <p className="hata">Haftalık Programım'da kaydetmediğin bir yazı var. Çıkarsan yazdıkların kaybolur.</p>
+      )}
       <div className="yanyana">
         <button className="tehlike" disabled={durum === 'bekle'} onClick={() => void cik()}>
           {durum === 'uyar' ? 'Yine de çık' : 'Çık'}

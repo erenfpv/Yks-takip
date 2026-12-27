@@ -13,11 +13,13 @@ import {
   updateDoc,
   waitForPendingWrites,
   where,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Alan } from './dersler';
 import type { OturumGirdisi } from './gunluk';
+import type { BirlikteYazma } from './programlar';
 import { durdurmaSonucu, sureyiUygula, type Oturum } from './sure';
 import { gonder, yeniKimlik } from './yazma';
 
@@ -31,6 +33,8 @@ function cevir(id: string, v: DocumentData): Oturum {
     baslangic: (v.baslangic as Timestamp).toMillis(),
     bitis: v.bitis ? (v.bitis as Timestamp).toMillis() : null,
     durum: v.durum,
+    ...(typeof v.gorev === 'string' && { gorev: v.gorev }),
+    ...(typeof v.soru === 'number' && { soru: v.soru }),
     surum: v.surum,
     onceki: v.onceki,
   };
@@ -42,50 +46,82 @@ function belgeye(o: Oturum) {
     baslangic: Timestamp.fromMillis(o.baslangic),
     bitis: o.bitis === null ? null : Timestamp.fromMillis(o.bitis),
     durum: o.durum,
+    // Göreve bağlı olmayan kayıtta bu alanlar hiç yazılmaz; eski kural metniyle de geçer.
+    ...(o.gorev !== undefined && { gorev: o.gorev }),
+    ...(o.soru !== undefined && { soru: o.soru }),
     surum: o.surum,
     onceki: o.onceki,
   };
 }
 
-export function baslat(uid: string, dersId: string): Promise<boolean> {
+/** `gorev`: haftalık programdaki bir görev için başlatılıyorsa onun bağı. */
+export function baslat(uid: string, dersId: string, gorev?: string): Promise<boolean> {
   const o: Oturum = {
     id: yeniKimlik(),
     dersId,
     baslangic: Date.now(),
     bitis: null,
     durum: 'acik',
+    ...(gorev !== undefined && { gorev }),
     surum: yeniKimlik(),
     onceki: '',
   };
   return gonder(uid, { tur: 'yaz', oturum: o }, setDoc(oturumBelgesi(uid, o.id), belgeye(o)));
 }
 
-function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>): Promise<boolean> {
-  const o: Oturum = { ...eski, ...degisen, surum: yeniKimlik(), onceki: eski.surum };
-  return gonder(uid, { tur: 'yaz', oturum: o }, updateDoc(oturumBelgesi(uid, o.id), belgeye(o)));
+interface Guncelleme {
+  /** Kaydın yeni hali; hemen geçerlidir. */
+  yeni: Oturum;
+  /** Sunucu kabul etti mi? İnternetsizken bekler. */
+  sonuc: Promise<boolean>;
 }
 
-export function durdur(uid: string, o: Oturum): Promise<boolean> {
+/** Kaydın yeni haline göre (silinince null) bağlı görevde de değişmesi gereken, varsa. */
+export type Birlikte = (eski: Oturum, yeni: Oturum | null) => BirlikteYazma | null;
+
+/** Kaydı ve bağlı görevin düzeltmesini tek seferde gönderir. */
+function kaydiYaz(uid: string, yeni: Oturum, ek: BirlikteYazma | null): Promise<void> {
+  const belge = oturumBelgesi(uid, yeni.id);
+  if (!ek) return updateDoc(belge, belgeye(yeni));
+  const yazim = writeBatch(db);
+  yazim.update(belge, belgeye(yeni));
+  ek.ekle(yazim);
+  const islem = yazim.commit();
+  void gonder(uid, ek.girdi, islem);
+  return islem;
+}
+
+function guncelle(uid: string, eski: Oturum, degisen: Partial<Oturum>, birlikte?: Birlikte): Guncelleme {
+  const yeni: Oturum = { ...eski, ...degisen, surum: yeniKimlik(), onceki: eski.surum };
+  const islem = kaydiYaz(uid, yeni, birlikte?.(eski, yeni) ?? null);
+  return { yeni, sonuc: gonder(uid, { tur: 'yaz', oturum: yeni }, islem) };
+}
+
+export function durdur(uid: string, o: Oturum): Guncelleme {
   return guncelle(uid, o, durdurmaSonucu(o.baslangic, Date.now()));
 }
 
-export function onayla(uid: string, o: Oturum): Promise<boolean> {
+export function onayla(uid: string, o: Oturum): Guncelleme {
   return guncelle(uid, o, { durum: 'tamam' });
 }
 
+/** Göreve bağlı kayıtta çözülen soru. */
+export function soruYaz(uid: string, o: Oturum, soru: number): void {
+  void guncelle(uid, o, { soru });
+}
+
 /** `sure` null ise saatlere dokunulmaz, yalnızca ders değişir. */
-export function duzelt(uid: string, o: Oturum, dersId: string, sure: number | null): void {
+export function duzelt(uid: string, o: Oturum, dersId: string, sure: number | null, birlikte?: Birlikte): Oturum {
   const saatler =
     sure === null || o.bitis === null ? {} : sureyiUygula(o.baslangic, o.bitis, sure, Date.now());
-  void guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' });
+  return guncelle(uid, o, { dersId, ...saatler, durum: 'tamam' }, birlikte).yeni;
 }
 
 /** Önce işaretler, sonra siler: işaret bayat ekrandan geldiyse sunucu ikisini de reddeder. */
-export function sil(uid: string, o: Oturum): void {
+export function sil(uid: string, o: Oturum, birlikte?: Birlikte): void {
   const girdi: OturumGirdisi = { tur: 'sil', oturum: { ...o, surum: yeniKimlik(), onceki: o.surum } };
-  const belge = oturumBelgesi(uid, o.id);
-  const isaret = updateDoc(belge, belgeye({ ...girdi.oturum, durum: 'siliniyor' }));
-  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(belge)]));
+  const isaret = kaydiYaz(uid, { ...girdi.oturum, durum: 'siliniyor' }, birlikte?.(o, null) ?? null);
+  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(oturumBelgesi(uid, o.id))]));
 }
 
 export interface Dinleme {
@@ -123,6 +159,22 @@ export function sonlariDinle(
         oturumlar: s.docs.map((d) => cevir(d.id, d.data())),
         onbellekten: s.metadata.fromCache,
       }),
+    hata,
+  );
+}
+
+/** Bir haftanın görevlerine bağlı kayıtlar. */
+export function bagliOturumlariDinle(
+  uid: string,
+  haftaId: string,
+  al: (d: Dinleme) => void,
+  hata: (e: Error) => void,
+) {
+  // Bağ "hafta/görev" biçimindedir; "0", "/" işaretinden hemen sonra gelir.
+  return onSnapshot(
+    query(oturumlar(uid), where('gorev', '>=', `${haftaId}/`), where('gorev', '<', `${haftaId}0`)),
+    { includeMetadataChanges: true },
+    (s) => al({ oturumlar: s.docs.map((d) => cevir(d.id, d.data())), onbellekten: s.metadata.fromCache }),
     hata,
   );
 }

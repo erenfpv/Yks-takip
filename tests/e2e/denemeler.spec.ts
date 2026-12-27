@@ -64,7 +64,7 @@ test('üç sekme: açılışta Kronometre, tek satır, geçişte kronometre durm
 
   await baslat(page, 'TYT', 'Türkçe');
   await sekme(page, 'Haftalık Programım');
-  await expect(page.getByText('Yakında')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Günlük Hedeflerim' })).toBeVisible();
   await expect(page.getByRole('timer')).toBeHidden();
   await sekme(page, 'Denemelerim');
   await expect(page.getByText('Henüz deneme yok')).toBeVisible();
