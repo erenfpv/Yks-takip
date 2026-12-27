@@ -98,7 +98,9 @@ test('deneme eklenir, sayfası açılır, düzeltilir, silinir; öbür cihazda d
 
   await expect(denemeler(page)).toHaveCount(1);
   await expect(denemeler(page).first()).toContainText('27 net');
+  await expect(page.getByText("Sosyal'i girilmemiş 1 deneme bu grafikte yok.")).toBeVisible();
   // Fen girilmedi: 0 sayılmaz, eksik toplam grafiğe konmaz.
+  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
   await expect(page.getByText('Bütün dersleri girilmemiş 1 deneme bu grafikte yok')).toBeVisible();
   await expect(page.getByLabel('Ders grafikleri')).toContainText('Türkçe');
   await expect(page.getByLabel('Ders grafikleri')).not.toContainText('Fen');
@@ -153,13 +155,20 @@ test('içe aktar: önce gösterir, hatalıyı ve var olanı atlar', async ({ pag
   await expect(denemeler(page).first()).toContainText('Örnek branş');
   await esitlendi(page);
 
-  // Açılışta Sosyal hariç: 28,5+19+9 = 56,5 ve 31+23+12 = 66.
-  await expect(page.getByRole('img', { name: 'TYT toplam net: 2 deneme, ilk 56,5, son 66' })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'TYT Matematik branş neti: 1 deneme, ilk 14, son 14' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sosyal dahil' }).click();
+  // Sosyal seçimi yalnızca TYT grafiğini değiştirir.
+  const oburGrafikler = async () => {
+    await expect(page.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'TYT Matematik branş neti: 1 deneme, ilk 14, son 14' })).toBeVisible();
+  };
+  // Açılışta Sosyal dahil: 31+9+23+12 = 75.
+  await expect(page.getByRole('button', { name: 'Sosyal dahil' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('img', { name: 'TYT toplam net: 1 deneme, ilk 75, son 75' })).toBeVisible();
   await expect(page.getByText("Sosyal'i girilmemiş 1 deneme bu grafikte yok.")).toBeVisible();
+  await oburGrafikler();
+  // Sosyal hariç: 28,5+19+9 = 56,5 ve 31+23+12 = 66.
+  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'TYT toplam net: 2 deneme, ilk 56,5, son 66' })).toBeVisible();
+  await oburGrafikler();
 
   // Ders grafiğine branş da girer; yüzde kendi soru sayısına göredir.
   await expect(page.getByRole('img', { name: 'Matematik: 3 deneme, ilk 19, son 14' })).toBeVisible();
@@ -181,6 +190,7 @@ test('grafikte dokunulan denemenin sayısı yazar', async ({ page }) => {
   await esitlendi(page);
   await iceAktar(page, [tyt('Örnek 1', '2026-01-10'), tyt('Örnek 2', '2026-02-10', { dersler: { Türkçe: [40, 0, 0], Matematik: [40, 0, 0], Fen: [20, 0, 0] } })]);
   await page.getByRole('button', { name: '2 denemeyi kaydet' }).click();
+  await page.getByRole('button', { name: 'Sosyal hariç', exact: true }).click();
   const grafik = page.locator('figure', { hasText: 'TYT toplam net' });
   await expect(grafik.locator('figcaption')).toContainText('100');
   await grafik.getByRole('img').click({ position: { x: 45, y: 100 } });
@@ -344,5 +354,171 @@ test('bayat ekrandan düzeltme doğru denemeyi ezmez; yazılan sayılarla form y
   await expect(denemeler(tablet).first()).toContainText('50 net');
   await expect(tablet.locator('.uyari')).toHaveCount(0);
   await expect(denemeler(page).first()).toContainText('50 net');
+  await baglam.close();
+});
+
+const isaretle = (p: Page, ad: string) => denemeler(p).filter({ hasText: ad }).getByRole('checkbox');
+const sorulan = (p: Page) => p.getByRole('dialog').getByRole('listitem');
+
+test('deneme sayfasında Sil kaydırmadan görünür; vazgeçince silinmez, silinince yeniden aktarılabilir', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await uyeOl(page, yeniEposta());
+  await sekme(page, 'Denemelerim');
+  await esitlendi(page);
+  // Uzun not düğmeyi aşağı itmez.
+  const not = Array.from({ length: 40 }, (_, i) => `${i + 1}. uydurma not satırı`).join('\n');
+  const liste = [tyt('Örnek 1', '2026-01-10', { not }), tyt('Örnek 2', '2026-02-10')];
+  await iceAktar(page, liste);
+  await page.getByRole('button', { name: '2 denemeyi kaydet' }).click();
+  await esitlendi(page);
+
+  await denemeler(page).filter({ hasText: 'Örnek 1' }).getByRole('button').click();
+  const sil = page.getByRole('button', { name: 'Sil', exact: true });
+  await expect(sil).toBeInViewport({ ratio: 1 });
+  // Çift dokunuşun ikincisi "Evet, sil"e denk gelse de silmez.
+  const kapali = await sil.evaluate(async (dugme) => {
+    (dugme as HTMLButtonElement).click();
+    await new Promise(requestAnimationFrame);
+    const evet = [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((b) => b.textContent === 'Evet, sil')!;
+    const durum = evet.disabled;
+    evet.click();
+    return durum;
+  });
+  expect(kapali).toBe(true);
+  await expect(page.getByRole('dialog')).toContainText('1 deneme silinsin mi?');
+  await expect(sorulan(page)).toHaveText(['Örnek 110 Ocak 2026 · TYT · 56,5 net']);
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
+  await page.goBack();
+  await expect(denemeler(page)).toHaveCount(2);
+
+  await denemeler(page).filter({ hasText: 'Örnek 1' }).getByRole('button').click();
+  await sil.click();
+  await page.getByRole('button', { name: 'Evet, sil' }).click();
+  await expect(denemeler(page)).toHaveCount(1);
+  await expect(page.getByRole('img', { name: 'Türkçe: 1 deneme, ilk 28,5, son 28,5' })).toBeVisible();
+  await esitlendi(page);
+
+  await iceAktar(page, liste);
+  await expect(page.getByText('1 deneme kaydedilecek, 1 deneme zaten var.')).toBeVisible();
+  await page.getByRole('button', { name: '1 denemeyi kaydet' }).click();
+  await expect(denemeler(page)).toHaveCount(2);
+  await esitlendi(page);
+  await expect(page.locator('.uyari')).toHaveCount(0);
+});
+
+test('toplu silme: Seç, Tümünü seç, vazgeçme; elle eklenen de aktarılan da öbür cihazdan da gider', async ({ page, browser }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  await baslat(page, 'TYT', 'Fizik');
+  await durdur(page);
+  await expect(satirlar(page)).toHaveCount(1);
+  await sekme(page, 'Denemelerim');
+  await hizliEkle(page, 'Elle');
+  await esitlendi(page);
+  await iceAktar(page, [
+    tyt('Örnek 1', '2026-01-10'),
+    { tarih: '2026-03-12', ad: 'Örnek AYT', sinav: 'AYT', dersler: { Matematik: [20, 4, 16], Fen: [16, 8, 16] } },
+    { tarih: '2026-03-15', ad: 'Örnek branş', sinav: 'TYT Branş', dersler: { Matematik: [15, 4, 6] } },
+  ]);
+  await page.getByRole('button', { name: '3 denemeyi kaydet' }).click();
+  await expect(denemeler(page)).toHaveCount(4);
+  await esitlendi(page);
+  const { baglam, sayfa: tablet } = await cihaz(browser);
+  await girisYap(tablet, eposta);
+  await sekme(tablet, 'Denemelerim');
+  await expect(denemeler(tablet)).toHaveCount(4);
+
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Seç', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sil', exact: true })).toBeDisabled();
+  await page.getByLabel('Tümünü seç').check();
+  for (const ad of ['Elle', 'Örnek 1', 'Örnek AYT', 'Örnek branş']) await expect(isaretle(page, ad)).toBeChecked();
+  // Satıra dokunmak sayfayı açmaz, işareti kaldırır.
+  await denemeler(page).filter({ hasText: 'Örnek AYT' }).getByText('12 Mart 2026').click();
+  await expect(isaretle(page, 'Örnek AYT')).not.toBeChecked();
+  await expect(page.getByLabel('Tümünü seç')).not.toBeChecked();
+  await page.getByRole('button', { name: '3 denemeyi sil' }).click();
+  await expect(page.getByRole('dialog')).toContainText('3 deneme silinsin mi?');
+  await expect(sorulan(page)).toHaveText([/^Örnek branş/, /^Elle/, /^Örnek 1/]);
+
+  // Vazgeçince hiçbir şey silinmez, işaretler durur.
+  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(denemeler(page)).toHaveCount(4);
+  await expect(isaretle(page, 'Elle')).toBeChecked();
+  await page.getByRole('button', { name: 'Vazgeç' }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(denemeler(page)).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Seç', exact: true }).click();
+  await expect(isaretle(page, 'Elle')).not.toBeChecked();
+  for (const ad of ['Elle', 'Örnek 1', 'Örnek branş']) await isaretle(page, ad).check();
+  await page.getByRole('button', { name: '3 denemeyi sil' }).click();
+  await page.getByRole('button', { name: 'Evet, sil' }).click();
+  for (const p of [page, tablet]) {
+    await expect(denemeler(p)).toHaveCount(1);
+    await expect(denemeler(p).first()).toContainText('Örnek AYT');
+    await expect(p.getByRole('img', { name: 'AYT toplam net: 1 deneme, ilk 33, son 33' })).toBeVisible();
+    await expect(p.getByRole('img', { name: /^TYT/ })).toHaveCount(0);
+  }
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await esitlendi(page);
+  await expect(page.locator('.uyari')).toHaveCount(0);
+
+  // Sunucuda da yok: yeni girilen cihaz da yalnızca kalanı görür. Kronometre kaydı yerinde.
+  const { baglam: baglam3, sayfa: ucuncu } = await cihaz(browser);
+  await girisYap(ucuncu, eposta);
+  await expect(satirlar(ucuncu)).toHaveCount(1);
+  await sekme(ucuncu, 'Denemelerim');
+  await expect(denemeler(ucuncu)).toHaveCount(1);
+  await baglam3.close();
+  await baglam.close();
+});
+
+test('internetsiz toplu silme: öbür cihazda değişen deneme silinmez ve bildirilir, ötekiler silinir', async ({ page, browser }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  await sekme(page, 'Denemelerim');
+  await esitlendi(page);
+  await iceAktar(page, [tyt('Örnek 1', '2026-01-10'), tyt('Örnek 2', '2026-02-10'), tyt('Örnek 3', '2026-03-10')]);
+  await page.getByRole('button', { name: '3 denemeyi kaydet' }).click();
+  await esitlendi(page);
+  const { baglam, sayfa: tablet } = await cihaz(browser);
+  await girisYap(tablet, eposta);
+  await sekme(tablet, 'Denemelerim');
+  await expect(denemeler(tablet)).toHaveCount(3);
+  await esitlendi(tablet);
+  await cevrimdisiHazir(tablet);
+  await baglam.setOffline(true);
+
+  await denemeler(page).filter({ hasText: 'Örnek 2' }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Düzelt' }).click();
+  await yazDers(page, 'Türkçe', 40, 0);
+  await kaydet(page);
+  await esitlendi(page);
+  await page.goBack();
+
+  await tablet.getByRole('button', { name: 'Seç', exact: true }).click();
+  await tablet.getByLabel('Tümünü seç').check();
+  await tablet.getByRole('button', { name: '3 denemeyi sil' }).click();
+  await tablet.getByRole('button', { name: 'Evet, sil' }).click();
+  await expect(tablet.getByText('Henüz deneme yok').or(tablet.getByText('Bu cihazda deneme yok'))).toBeVisible();
+  // Uygulama kapanıp açılsa da silme bekler, bağlanınca gönderilir.
+  const p = await kapatAc(tablet, () => baglam.setOffline(false));
+  await sekme(p, 'Denemelerim');
+  await expect(p.getByRole('heading', { name: 'Bu deneme silinemedi' })).toBeVisible({ timeout: 25_000 });
+  await expect(p.locator('.uyari')).toHaveCount(1);
+  await expect(p.locator('.uyari')).toContainText('Örnek 2');
+  for (const c of [page, p]) {
+    await expect(denemeler(c)).toHaveCount(1);
+    await expect(denemeler(c).first()).toContainText('68 net');
+  }
+
+  // Son hali yeniden silinince gider, eski uyarı da kapanır.
+  await denemeler(p).first().getByRole('button').click();
+  await p.getByRole('button', { name: 'Sil', exact: true }).click();
+  await p.getByRole('button', { name: 'Evet, sil' }).click();
+  for (const c of [page, p]) await expect(c.getByText('Henüz deneme yok')).toBeVisible();
+  await esitlendi(p);
+  await expect(p.locator('.uyari')).toHaveCount(0);
   await baglam.close();
 });
