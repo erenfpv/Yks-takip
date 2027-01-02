@@ -30,7 +30,7 @@ Kurmazsan uygulama eskisi gibi çalışır, yalnızca bildirim gelmez.
 **A. Önce kural metni.** Yukarıdaki 1. bölümün 3. ve 4. adımını yap (metni yapıştır, **KODUN** yerine kendi kodunu yaz, **Publish**). Bildirim ayarı bu metin olmadan kaydedilmez.
 
 **B. Firebase'den genel anahtarı al ve yerine yaz**
-1. [Firebase ekranında](https://console.firebase.google.com/project/yks-takip-2a39e/overview) sol üstteki **dişli → Project settings** (Proje ayarları) → **Cloud Messaging** sekmesi.
+1. [Firebase ekranında](https://console.firebase.google.com/project/yks-takip-2a39e/overview) sol üstteki **dişli → Project settings** (Proje ayarları) → **Cloud Messaging** sekmesi. En üstte "Firebase Cloud Messaging API (V1)" yanında **Enabled** yazmalı; yazmıyorsa yanındaki üç noktadan aç.
 2. Aşağıdaki **Web configuration → Web Push certificates** bölümünde **Generate key pair**'e bas. Çıkan uzun yazıyı (Key pair) kopyala. Bu yazı gizli değildir.
 3. Soldan **Firestore Database → Data** sekmesine gir, **Start collection**'a bas.
 4. **Collection ID** kutusuna `genel` yaz, **Next**.
