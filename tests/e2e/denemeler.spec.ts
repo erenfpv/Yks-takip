@@ -50,18 +50,21 @@ async function iceAktar(p: Page, liste: object[]) {
   await p.getByRole('button', { name: 'Listeyi göster' }).click();
 }
 
-test('üç sekme: açılışta Kronometre, tek satır, geçişte kronometre durmaz', async ({ page }) => {
+test('üç sekme: açılışta Haftalık Programım, tek satır, geçişte kronometre durmaz', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await uyeOl(page, yeniEposta());
+  await page.reload();
   const sekmeler = page.getByRole('navigation', { name: 'Sayfalar' }).getByRole('button');
   await expect(sekmeler).toHaveText(['Denemelerim', 'Kronometre', 'Haftalık Programım']);
-  await expect(sekmeler.nth(1)).toHaveAttribute('aria-current', 'page');
+  await expect(sekmeler.nth(2)).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Günlük Hedeflerim' })).toBeVisible();
   const kutular = await Promise.all([0, 1, 2].map((i) => sekmeler.nth(i).boundingBox()));
   expect(new Set(kutular.map((k) => k!.y)).size).toBe(1);
   const tasan = await sekmeler.evaluateAll((d) => d.some((b) => b.scrollWidth > b.clientWidth));
   expect(tasan).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
+  await sekme(page, 'Kronometre');
   await baslat(page, 'TYT', 'Türkçe');
   await sekme(page, 'Haftalık Programım');
   await expect(page.getByRole('heading', { name: 'Günlük Hedeflerim' })).toBeVisible();
@@ -439,7 +442,7 @@ test('toplu silme: Seç, Tümünü seç, vazgeçme; elle eklenen de aktarılan d
   await page.getByLabel('Tümünü seç').check();
   for (const ad of ['Elle', 'Örnek 1', 'Örnek AYT', 'Örnek branş']) await expect(isaretle(page, ad)).toBeChecked();
   // Satıra dokunmak sayfayı açmaz, işareti kaldırır.
-  await denemeler(page).filter({ hasText: 'Örnek AYT' }).getByText(/^12 Mart/).click();
+  await denemeler(page).filter({ hasText: 'Örnek AYT' }).getByText(/^12 Mar/).click();
   await expect(isaretle(page, 'Örnek AYT')).not.toBeChecked();
   await expect(page.getByLabel('Tümünü seç')).not.toBeChecked();
   await page.getByRole('button', { name: '3 denemeyi sil' }).click();

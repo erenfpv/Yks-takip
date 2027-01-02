@@ -76,6 +76,27 @@ test('hafta grafiği ve skor tablosu: yapılan iş, bağlı olmayan çalışma, 
   await expect(page.getByText('Göreve bağlı olmayan çalışma: 30 dk.')).toBeVisible();
   await expect(page.locator('.gorev-emek').first()).toContainText('50 dk çalışıldı');
 
+  // Kronometresiz işaretlenen işin tahmini dakikası yazılı olduğu güne girer; bağlı olmayan fizik çalışması düşülür.
+  await satir(page, 'Örnek tekrar').getByRole('checkbox').click();
+  await expect(skor(page, 'Pazartesi')).toHaveText(['2 sa 25 dk', '2 sa 20 dk', '%72', '%97', '20 / 25', 'Bugün']);
+  await satir(page, 'Fazla sorular').getByRole('checkbox').click();
+  await expect(skor(page, 'Pazartesi').nth(1)).toHaveText('2 sa 20 dk');
+  await expect(page.getByText('İşaretten gelen süre: 1 sa.')).toBeVisible();
+  await expect(gunluk(page).locator('.gun-isleri-basi')).toContainText('2 sa 20 dk');
+  // "0" yazılırsa işaretten süre gelmez; kutu boşaltılınca yeniden gelir.
+  await page.getByRole('button', { name: 'Örnek tekrar: Düzelt' }).click();
+  await expect(page.getByLabel('Çalışılan dakika')).toHaveValue('');
+  await expect(page.getByRole('dialog')).toContainText('tahmini 60 dk sayılır');
+  await page.getByLabel('Çalışılan dakika').fill('0');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(skor(page, 'Pazartesi').nth(1)).toHaveText('1 sa 20 dk');
+  await page.getByRole('button', { name: 'Örnek tekrar: Düzelt' }).click();
+  await page.getByLabel('Çalışılan dakika').fill('');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(skor(page, 'Pazartesi').nth(1)).toHaveText('2 sa 20 dk');
+  for (const ad of ['Örnek tekrar', 'Fazla sorular']) await satir(page, ad).getByRole('checkbox').click();
+  await expect(skor(page, 'Pazartesi')).toHaveText(['2 sa 25 dk', '1 sa 20 dk', '%31', '%55', '20 / 25', 'Bugün']);
+
   // Dokunulan günün sayıları grafiğin başlığında yazar; dokunulmadıysa haftanınki.
   const grafik = haftaGrafigi(page);
   await expect(grafik).toContainText('Bütün hafta');

@@ -25,7 +25,6 @@ import {
 } from './kancalar';
 import { KapaliSatir } from './KapaliSatir';
 import { OnayKarti } from './Kronometre';
-import { baslat } from './oturumlar';
 import { Pencere } from './Pencere';
 import {
   dkYaz,
@@ -35,7 +34,6 @@ import {
   haftaKisaYaz,
   haftaSonucu,
   haftaYaz,
-  kronometreDersi,
   toplamlar,
   type Gorev,
   type Hafta,
@@ -70,7 +68,6 @@ import {
   haftaCizgileri,
   haftaGunleri,
   haftaTablosu,
-  type TabloHaftasi,
 } from './tablo';
 import { AdimReddi, YolHaritasi, YolHatasi, yolBilgisi } from './YolHaritasi';
 
@@ -82,6 +79,8 @@ interface Ozellik {
   yol: YolDurumu;
   /** null: henüz okunmadı. */
   calisanlar: Oturum[] | null;
+  /** null: şu an başlatılamaz. */
+  gorevBaslat: ((g: Gorev) => void) | null;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
   onaylar: Oturum[];
   reddedilen: Girdi[];
@@ -94,7 +93,8 @@ interface Ozellik {
 type Bilgi = { yer: 'ust' | 'program' | 'dugmeler'; yazi: string };
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, yol, calisanlar, onaylar, reddedilen, cevrimici, gezinme, tamamlandi } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, onaylar, reddedilen, cevrimici } = p;
+  const { gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
   /** Kullanıcının seçtiği hafta. null: bu hafta. */
@@ -149,23 +149,16 @@ export function Program(p: Ozellik) {
   /** Seçili gün, bu haftanın bugünü mü? */
   const bugunMu = !!buHafta && acikId === buHafta.id && gun === bugun;
   const gorevler = icerik?.gorevler.filter((x) => x.gun === gun) ?? [];
-  const skor = acik && icerik && haftaSkoru(acik, icerik.gorevler, icerik.bagsiz, bugun);
+  const skor = acik && icerik && haftaSkoru(icerik, bugun);
   const gunSkoru = skor?.gunler.find((x) => x.gun === gun);
   const eksikGun = skor?.gunler.filter((x) => x.durum === 'eksik').length ?? 0;
   const enAz = acik?.gunler[gun] ?? 0;
   const calisilan = gunSkoru?.calisilan ?? 0;
 
-  // ---- Görev düğmeleri ----
-  // Çift dokunuş iki kronometre başlatmasın; kronometre görününce ya da durunca açılır.
-  const [basliyor, setBasliyor] = useState(false);
-  const calisanSayisi = calisanlar?.length ?? 0;
-  useEffect(() => setBasliyor(false), [calisanSayisi]);
-  const baslatilir = !kapali && !!calisanlar && calisanSayisi === 0 && !basliyor;
-  const gorevBaslat = (x: Gorev) => {
-    setBasliyor(true);
-    void baslat(uid, kronometreDersi(x.ders, alan), gorevBagi(x)).then((oldu) => oldu || setBasliyor(false));
-  };
+  // "Program kaydedildi." başka sekmeye geçince kalkar.
+  if (gezinme.sekme !== 'program' && bilgi?.yer === 'program') setBilgi(null);
 
+  // ---- Görev düğmeleri ----
   const yarinki = buHafta && yarininHaftasi(haftalar, buHafta, bugun);
   // Pencere açıkken başka cihazdan değişiklik gelirse son halin üstüne yazılır.
   const duzeltilenHal = duzeltilen && (program.gorevBul(gorevBagi(duzeltilen)) ?? duzeltilen);
@@ -179,18 +172,14 @@ export function Program(p: Ozellik) {
   const [tasiniyor, tasimaBaslat] = useTekSefer(`${buHafta?.surum}|${duzeltilenHal?.id}|${duzeltilenHal?.kayit?.surum}`);
 
   // ---- Tablo ve ay ----
-  const kaynak = (h: Hafta): TabloHaftasi | null => {
-    const i = program.icerik(h);
-    return i && { hafta: h, gorevler: i.gorevler, bagsiz: i.bagsiz };
-  };
-  const tablo = acik && icerik && haftaTablosu(kaynak(acik)!, bugun);
+  const tablo = acik && icerik && haftaTablosu(icerik, bugun);
   const haftaYuzdesi = tablo && buguneKadar(tablo, bugun).yuzde;
   const buAy = bugun.slice(0, 7);
   const ilkAy = haftalar.reduce((enEski, h) => (h.baslangic.slice(0, 7) < enEski ? h.baslangic.slice(0, 7) : enEski), buAy);
   // Bakılan ayın haftaları silinmiş olabilir.
   const acikAy = ay && ay >= ilkAy ? ay : buAy;
   const ayHaftalari = ayinHaftalari(haftalar, acikAy);
-  const ayKaynaklari = ayHaftalari.flatMap((h) => kaynak(h) ?? []);
+  const ayKaynaklari = ayHaftalari.flatMap((h) => program.icerik(h) ?? []);
   const ayVerisi =
     ayKaynaklari.length === ayHaftalari.length
       ? { tablo: ayTablosu(acikAy, ayKaynaklari, bugun), cizgiler: haftaCizgileri(acikAy, ayKaynaklari, bugun) }
@@ -305,7 +294,7 @@ export function Program(p: Ozellik) {
                     tasinamaz={bugunMu && !yarinki}
                     gorevler={gorevler}
                     calisanlar={calisanlar}
-                    baslat={baslatilir ? gorevBaslat : null}
+                    baslat={gorevBaslat}
                     tamamlandi={tamamlandi}
                     duzelt={setDuzeltilen}
                   />
@@ -494,7 +483,7 @@ export function Program(p: Ozellik) {
                 <button
                   onClick={() =>
                     void kopyala(
-                      haftaSonucu(acik, icerik.gorevler, icerik.konular),
+                      haftaSonucu(acik, icerik.gorevler, icerik.konular, skor!),
                       'Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.',
                     )
                   }
@@ -516,6 +505,7 @@ export function Program(p: Ozellik) {
             ‹ Geri
           </button>
           <ProgramFormu
+            bugun={bugun}
             acilis={g}
             program={program}
             kirliBildir={gezinme.kirliBildir}
@@ -542,7 +532,7 @@ export function Program(p: Ozellik) {
               ? () => tasimaBaslat(() => yarinaTasi(uid, duzeltilenHal, buHafta!, yarinki!, bugun))
               : null
           }
-          baslat={bugununIsi && duzeltilenHal.yapildi && baslatilir ? () => gorevBaslat(duzeltilenHal) : null}
+          baslat={bugununIsi && duzeltilenHal.yapildi && gorevBaslat ? () => gorevBaslat(duzeltilenHal) : null}
           kapat={() => setDuzeltilen(null)}
         />
       )}

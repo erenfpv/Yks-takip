@@ -59,8 +59,8 @@ test('telefon: tablo görevlerin işaretinden dolar, TYT ve AYT tek satırdır, 
   await satir(page, 'Pazar işi').getByRole('checkbox').click();
   await expect(seciliGun(page)).toContainText('Günün hepsi bitti');
   await expect(kutular(page, ad, 'Fizik').nth(1)).toHaveText('bitti');
-  // Bugün 160 dakikalık iş bitti: 100'ü aşan sayı kesilmez.
-  await expect(kutular(page, ad, 'Yüzde')).toHaveText(['–', '0', '160', '–', '–', '–', '–', '–']);
+  // Dakikası yazılmayan işin işareti bugüne değil, yazılı olduğu Pazar'a sayılır.
+  await expect(kutular(page, ad, 'Yüzde')).toHaveText(['–', '100', '100', '–', '–', '–', '–', '–']);
   // Salı'nın 50 dakikası henüz sayılmaz.
   await expect(haftalik(page)).toContainText('2 – 9 Ocak, %100');
   await expect(ayKarti(page).getByRole('img', { name: 'Ocak: %100' })).toBeVisible();

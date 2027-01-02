@@ -62,11 +62,13 @@ export async function hesapAc(p: Page, eposta: string) {
   await expect(p.getByRole('heading', { name: 'Son bir adım' })).toBeVisible();
 }
 
+/** Hesap açar ve Kronometre sekmesine geçer; uygulamanın kendisi Haftalık Programım ile açılır. */
 export async function uyeOl(p: Page, eposta: string, alan = 'Sayısal') {
   await hesapAc(p, eposta);
   await p.getByRole('button', { name: alan }).click();
   await p.getByLabel('Davet kodu').fill(KOD);
   await p.getByRole('button', { name: 'Başla' }).click();
+  await sekme(p, 'Kronometre');
   await expect(p.getByRole('heading', { name: 'Ne çalışacaksın?' })).toBeVisible();
 }
 
@@ -76,6 +78,7 @@ export async function girisYap(p: Page, eposta: string) {
   await p.getByLabel('Parola').fill(PAROLA);
   await p.getByRole('button', { name: 'Giriş yap' }).click();
   await expect(p.getByRole('heading', { name: 'YKS Takip' })).toBeVisible();
+  await sekme(p, 'Kronometre');
   await expect(p.getByRole('heading', { name: 'Kayıtlar' })).toBeVisible();
 }
 
@@ -106,6 +109,12 @@ export async function cevrimdisiHazir(p: Page) {
     await navigator.serviceWorker.ready;
     while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50));
   });
+}
+
+/** Sayfayı yeniler ve Kronometre sekmesine geçer. */
+export async function yenile(p: Page) {
+  await p.reload();
+  await sekme(p, 'Kronometre');
 }
 
 /** Uygulamayı kapatıp yeniden açar. */

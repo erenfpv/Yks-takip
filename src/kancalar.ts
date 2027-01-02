@@ -24,7 +24,7 @@ import {
   type Konu,
 } from './program';
 import { haftalariDinle, ilerlemeleriDinle } from './programlar';
-import { HEDEF_YUZDE, bagsizKayitlar } from './skor';
+import { HEDEF_YUZDE, bagsizKayitlar, type HaftaKaynagi } from './skor';
 import type { Oturum } from './sure';
 import { kalanlariDenetle } from './yazma';
 
@@ -240,12 +240,9 @@ interface HaftaIcerigi {
 }
 
 /** Bir haftanın görevleri ve emeği. */
-export interface HaftaninHali {
-  gorevler: Gorev[];
+export interface HaftaninHali extends HaftaKaynagi {
   konular: Konu[];
   kayitlar: Ilerleme[];
-  /** Hiçbir göreve yazılmayan kronometre kayıtları. */
-  bagsiz: Oturum[];
   onbellekten: boolean;
 }
 
@@ -385,10 +382,11 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
       const i = icerikler[h.id];
       if (!i?.ilerlemeler || !i.oturumlar || !i.gunlerdeki) continue;
       m.set(h.id, {
+        hafta: h,
         gorevler: gorevleriKur(h, i.ilerlemeler, i.oturumlar),
         konular: konulariKur(h, i.ilerlemeler),
         kayitlar: i.ilerlemeler,
-        bagsiz: bagsizKayitlar(h, plan!.haftalar, i.gunlerdeki),
+        ...bagsizKayitlar(h, plan!.haftalar, i.gunlerdeki),
         onbellekten: i.onbellekten,
       });
     }

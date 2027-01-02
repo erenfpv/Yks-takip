@@ -19,10 +19,11 @@ import {
 import { KalanGun } from './KalanGun';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
-import type { Birlikte } from './oturumlar';
+import { baslat, type Birlikte } from './oturumlar';
 import { Pencere } from './Pencere';
 import { Kisi } from './Simge';
-import { bagHaftasi, elleyiKirp } from './program';
+import { SiradakiIs } from './SiradakiIs';
+import { bagHaftasi, elleyiKirp, gorevBagi, gununHaftasi, kronometreDersi, type Gorev } from './program';
 import { Program } from './Program';
 import { birlikteDuzelt } from './programlar';
 import { gunAdi, saatYaz, sureYaz, type Oturum } from './sure';
@@ -46,7 +47,9 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const reddedilen = useGunluk('reddedilen', uid);
   const cevrimici = useCevrimici();
   const simdi = useSimdi(30_000);
-  const program = useProgram(uid, bugunTarihi(new Date(simdi)), [
+  const zaman = new Date(simdi);
+  const bugun = bugunTarihi(zaman);
+  const program = useProgram(uid, bugun, [
     ...(aciklar?.oturumlar ?? []).flatMap((o) => (o.gorev ? [bagHaftasi(o.gorev)] : [])),
     // Kabul edilmeyen işaretin yanında görevin şimdiki hali de gösterilir.
     ...reddedilen.filter(ilerlemeMi).map((g) => g.ilerleme.hafta),
@@ -70,6 +73,23 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
 
   const calisanlar = aciklar?.oturumlar.filter((o) => o.durum === 'acik') ?? [];
   const onaylar = aciklar?.oturumlar.filter((o) => o.durum === 'onay') ?? [];
+
+  // ---- Görevden kronometre başlatma: Haftalık Programım ve "Sıradaki iş" kartı ----
+  // Çift dokunuş iki kronometre başlatmasın; kronometre görününce ya da durunca açılır.
+  const [basliyor, setBasliyor] = useState(false);
+  const calisanSayisi = calisanlar.length;
+  useEffect(() => setBasliyor(false), [calisanSayisi]);
+  const programKapali = program.hata || !program.hazir || program.haftalar === null;
+  const gorevBaslat =
+    !programKapali && !!aciklar && calisanSayisi === 0 && !basliyor
+      ? (g: Gorev) => {
+          setBasliyor(true);
+          void baslat(uid, kronometreDersi(g.ders, alan), gorevBagi(g)).then((oldu) => oldu || setBasliyor(false));
+        }
+      : null;
+  const buHafta = gununHaftasi(program.haftalar ?? [], bugun, zaman.getHours());
+  const bugunku = (buHafta && program.icerik(buHafta)?.gorevler.filter((g) => g.gun === bugun)) ?? [];
+
   const esitlendi =
     bekleyen.length === 0 &&
     !!aciklar &&
@@ -113,6 +133,9 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
           <section className="sutun" aria-label="Kronometre">
             {/* Kronometre çalışırken yerini büyük sayaç alır. */}
             {calisanlar.length === 0 && <KalanGun alan={alan} simdi={simdi} />}
+            {aciklar && calisanlar.length === 0 && !programKapali && (
+              <SiradakiIs gorevler={bugunku} baslat={gorevBaslat} hepsiniAc={() => gezinme.sekmeSec('program')} />
+            )}
 
             {hata && (
               <div className="kutu uyari" role="alert">
@@ -189,6 +212,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             program={program}
             yol={yol}
             calisanlar={aciklar && calisanlar}
+            gorevBaslat={gorevBaslat}
             onaylar={onaylar.filter((o) => o.gorev)}
             reddedilen={reddedilen}
             cevrimici={cevrimici}

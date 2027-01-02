@@ -18,7 +18,7 @@ import {
   emekVar,
   haftaKimligi,
   tarihEkle,
-  type Emek,
+  type ElleEmek,
   type Gorev,
   type Hafta,
   type HaftaVerisi,
@@ -104,7 +104,7 @@ export function gorevIsaretle(uid: string, g: Gorev, yapildi: boolean): Promise<
   return ilerlemeKaydet(uid, ilerlemesi(g, { yapildi, yapildigiGun: yapildi ? bugunTarihi() : '' }), g.gercek, g.cozulen);
 }
 
-export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, dk: number, soru: number): void {
+export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): void {
   void ilerlemeKaydet(uid, ilerlemesi(g, { elle }), dk, soru);
 }
 
@@ -114,7 +114,7 @@ export interface BirlikteYazma {
   ekle: (yazim: WriteBatch) => void;
 }
 
-export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, dk: number, soru: number): BirlikteYazma {
+export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): BirlikteYazma {
   const i = ilerlemesi(g, { elle });
   return {
     girdi: { tur: 'yaz', ilerleme: i, dk, soru, sessiz: true },

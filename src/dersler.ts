@@ -79,6 +79,15 @@ export function bolumler(alan: Alan): Bolum[] {
   return [{ ad: 'TYT', dersler: TYT }, IKINCI[alan]];
 }
 
+/** Sayısalcının kronometreyle çalışmadığı dersler; eski kayıtlarda ve öbür listelerde dururlar. */
+const SAYISALDA_YOK = ['tyt-tarih', 'tyt-cografya', 'tyt-felsefe', 'tyt-din'];
+
+/** Kronometre sekmesindeki seçim. */
+export const kronometreBolumleri = (alan: Alan): Bolum[] =>
+  alan === 'sayisal'
+    ? bolumler(alan).map((b) => ({ ...b, dersler: b.dersler.filter((d) => !SAYISALDA_YOK.includes(d.id)) }))
+    : bolumler(alan);
+
 const ADLAR = new Map<string, string>();
 for (const alan of ALANLAR) {
   for (const bolum of bolumler(alan.id)) {

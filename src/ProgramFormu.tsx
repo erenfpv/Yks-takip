@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Gorunum } from './gezinme';
-import type { ProgramDurumu } from './kancalar';
+import { useCevrimici, useEksikOlabilir, type ProgramDurumu } from './kancalar';
 import { dkYaz, gunFarki, gunYaz, haftaKimligi, haftaYaz } from './program';
 import { degisiklikHesapla, type Degisiklik } from './programDegisikligi';
+import { planUyarilari, tempoHaftalari } from './tempo';
 import { yaziyiCoz, type ProgramYazisi, type YaziHatasi } from './programYazisi';
 import { yeniKimlik } from './yazma';
 
 interface Ozellik {
+  bugun: string;
   acilis: Extract<Gorunum, { sekme: 'program' }>;
   program: ProgramDurumu;
   /** null: değişen bir şey yok. */
@@ -16,7 +18,7 @@ interface Ozellik {
 }
 
 /** Haftanın programı tek yazı kutusunda; kaydetmeden önce özet gösterilir. */
-export function ProgramFormu({ acilis, program, kaydet, vazgec, kirliBildir }: Ozellik) {
+export function ProgramFormu({ bugun, acilis, program, kaydet, vazgec, kirliBildir }: Ozellik) {
   const [metin, setMetin] = useState(acilis.metin);
   const [hatalar, setHatalar] = useState<YaziHatasi[]>([]);
   const [yazi, setYazi] = useState<ProgramYazisi | null>(null);
@@ -69,6 +71,7 @@ export function ProgramFormu({ acilis, program, kaydet, vazgec, kirliBildir }: O
       <>
         <h2>Program böyle kaydedilsin mi?</h2>
         {d ? <OzetKutusu d={d} baskaHafta={hedef !== null && hedef.id !== acilis.hafta} program={program} /> : null}
+        {d && <PlanUyarisi d={d} program={program} bugun={bugun} />}
         <button
           className="ana-dugme"
           disabled={!d}
@@ -174,6 +177,33 @@ function OzetKutusu({ d, baskaHafta, program }: { d: Degisiklik; baskaHafta: boo
           Dikkat: şunlar sen yazarken başka bir cihazda da değişmiş, kaydedersen senin yazdığın geçerli olur:{' '}
           {o.cakisan.join(', ')}.
         </p>
+      )}
+    </div>
+  );
+}
+
+/** Gerçekçi plan uyarısı. Geçmiş haftalar özet açılınca okunur; kaydetmek onları beklemez. */
+function PlanUyarisi({ d, program, bugun }: { d: Degisiklik; program: ProgramDurumu; bugun: string }) {
+  const { izle, icerik } = program;
+  const haftalar = tempoHaftalari(program.haftalar ?? [], d.kimlik, bugun);
+  const kimlikler = haftalar.map((h) => h.id).join(' ');
+  useEffect(() => kimlikler.split(' ').forEach((id) => id && izle(id)), [kimlikler, izle]);
+
+  const haller = haftalar.map(icerik);
+  const acildi = haller.every((i) => i !== null);
+  const eksik = useEksikOlabilir(acildi && haller.some((i) => i!.onbellekten), useCevrimici());
+  const sonuc = acildi ? planUyarilari(d.yeni, haller.flatMap((i) => i ?? []), bugun) : null;
+  if (!sonuc) return null;
+  return (
+    <div className="plan-uyarisi" role="status">
+      {sonuc.uyarilar.map((u) => (
+        <p key={u} className="ikaz">
+          {u}
+        </p>
+      ))}
+      {eksik && <p className="soluk">İnternete ulaşılamıyor: eski haftaların sayıları eksik olabilir.</p>}
+      {!sonuc.yeterli && sonuc.uyarilar.length === 0 && (
+        <p className="soluk">Gerçek temponla karşılaştırma, iki haftalık kayıt birikince burada çıkar.</p>
       )}
     </div>
   );

@@ -756,9 +756,9 @@ input[type='date'] {
   display: block;
 }
 
-/* Alan değişince kart boyu oynamasın. */
 .secici .secenekler {
-  min-height: 246px;
+  /* 57 piksellik satırlar ve 6 piksellik araları. */
+  min-height: calc(var(--satir) * 63px - 6px);
   align-content: start;
 }
 
@@ -1980,6 +1980,24 @@ tr.alt th {
   color: var(--vurgu);
   font: 300 38px/1 var(--dar);
   font-variant-numeric: tabular-nums;
+}
+
+/* Kronometre sekmesindeki kart. */
+.siradaki .gorev-ad {
+  font-size: 18px;
+}
+
+.siradaki .ana-dugme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.plan-uyarisi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* ---- Haftanın ve ayın tablosu ---- */

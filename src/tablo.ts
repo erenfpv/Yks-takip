@@ -1,17 +1,9 @@
 import { dersSirasi, ortakDers, type OrtakDers } from './ortakDers';
-import { tarihEkle, type Gorev, type Hafta } from './program';
-import { haftaSkoru } from './skor';
-import type { Oturum } from './sure';
+import { tarihEkle, type Hafta } from './program';
+import { haftaSkoru, type HaftaKaynagi } from './skor';
 
 /** `yok`: o gün o dersin "Hedef" görevi yazılmamış. `bekliyor`: gün henüz bitmedi. */
 export type KutuHali = 'bitti' | 'bitmedi' | 'bekliyor' | 'yok';
-
-/** Tablonun okuduğu hafta: planı, görevleri ve göreve bağlı olmayan kayıtları. */
-export interface TabloHaftasi {
-  hafta: Hafta;
-  gorevler: Gorev[];
-  bagsiz: Oturum[];
-}
 
 export interface GunSutunu {
   gun: string;
@@ -67,11 +59,11 @@ const yuzdesi = (t: { plan: number; yapilan: number }): number | null =>
   t.plan === 0 ? null : (t.yapilan / t.plan) * 100;
 
 /** `kaynaklar`: bir günün görevlerinin okunduğu haftalar. */
-function tabloKur(gunler: string[], kaynaklar: (gun: string) => TabloHaftasi[], bugun: string): Tablo {
-  const skorlar = new Map<TabloHaftasi, Map<string, { plan: number; yapilan: number }>>();
-  const gununSkoru = (k: TabloHaftasi, gun: string) => {
+function tabloKur(gunler: string[], kaynaklar: (gun: string) => HaftaKaynagi[], bugun: string): Tablo {
+  const skorlar = new Map<HaftaKaynagi, Map<string, { plan: number; yapilan: number }>>();
+  const gununSkoru = (k: HaftaKaynagi, gun: string) => {
     if (!skorlar.has(k)) {
-      const { gunler } = haftaSkoru(k.hafta, k.gorevler, k.bagsiz, bugun);
+      const { gunler } = haftaSkoru(k, bugun);
       skorlar.set(k, new Map(gunler.map((s) => [s.gun, s])));
     }
     return skorlar.get(k)!.get(gun) ?? { plan: 0, yapilan: 0 };
@@ -101,7 +93,7 @@ function tabloKur(gunler: string[], kaynaklar: (gun: string) => TabloHaftasi[], 
   return { sutunlar, satirlar: [...dersler.values()].sort(dersSirasi) };
 }
 
-export const haftaTablosu = (k: TabloHaftasi, bugun: string): Tablo =>
+export const haftaTablosu = (k: HaftaKaynagi, bugun: string): Tablo =>
   tabloKur(haftaGunleri(k.hafta), () => [k], bugun);
 
 /** Bugüne kadarki plan ve yapılan iş. */
@@ -142,7 +134,7 @@ export const ayinHaftalari = (haftalar: Hafta[], ay: string): Hafta[] => [
   ...new Set(ayinGunleri(ay).flatMap((gun) => gununHaftalari(haftalar, gun))),
 ];
 
-export function ayTablosu(ay: string, haftalar: TabloHaftasi[], bugun: string): Tablo {
+export function ayTablosu(ay: string, haftalar: HaftaKaynagi[], bugun: string): Tablo {
   const planlar = haftalar.map((k) => k.hafta);
   return tabloKur(
     ayinGunleri(ay),
@@ -152,7 +144,7 @@ export function ayTablosu(ay: string, haftalar: TabloHaftasi[], bugun: string): 
 }
 
 /** Başlamış haftaların çizgileri; her gün tek haftanın çizgisindedir. */
-export function haftaCizgileri(ay: string, haftalar: TabloHaftasi[], bugun: string): HaftaCizgisi[] {
+export function haftaCizgileri(ay: string, haftalar: HaftaKaynagi[], bugun: string): HaftaCizgisi[] {
   const planlar = haftalar.map((k) => k.hafta);
   const cizgiler: HaftaCizgisi[] = [];
   ayinGunleri(ay).forEach((gun, i) => {

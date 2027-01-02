@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { bolumler, dersAdi, type Alan } from './dersler';
+import { useState, type CSSProperties } from 'react';
+import { dersAdi, kronometreBolumleri, type Alan } from './dersler';
 import { Duzenle } from './Duzenle';
 import { useSimdi } from './kancalar';
 import { saatte } from './ek';
@@ -17,12 +17,14 @@ import {
 } from './sure';
 
 export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
-  const liste = bolumler(alan);
+  const liste = kronometreBolumleri(alan);
   const [bolumNo, setBolumNo] = useState(0);
   const [dersId, setDersId] = useState<string | null>(null);
   // Çift dokunuş iki kronometre başlatmasın. Kronometre görününce bu parça ekrandan kalkar.
   const [basladi, setBasladi] = useState(false);
   const bolum = liste[bolumNo]!;
+  /** Bölüm değişince kartın boyu oynamasın: en uzun listenin satırı kadar yer durur. */
+  const satir = Math.ceil(Math.max(...liste.map((b) => b.dersler.length)) / 3);
 
   return (
     <div className="kutu secici">
@@ -36,7 +38,7 @@ export function Secici({ uid, alan }: { uid: string; alan: Alan }) {
           ))}
         </div>
       </div>
-      <div className="secenekler">
+      <div className="secenekler" style={{ '--satir': satir } as CSSProperties}>
         {bolum.dersler.map((d) => (
           <button key={d.id} className={dersRengi(d.ad)} aria-pressed={d.id === dersId} onClick={() => setDersId(d.id)}>
             {d.ad}

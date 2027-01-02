@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   ADRES,
   KOD,
@@ -11,15 +11,23 @@ import {
   esitlendi,
   girisYap,
   hesapAc,
-  kapatAc,
+  kapatAc as kapatipAc,
   kayitlariEkle,
   satirlar,
+  sekme,
   uyeOl,
   yeniEposta,
+  yenile,
 } from './yardim';
 
 const DK = 60_000;
 const SA = 60 * DK;
+
+async function kapatAc(p: Page, arada?: () => Promise<void>): Promise<Page> {
+  const yeni = await kapatipAc(p, arada);
+  await sekme(yeni, 'Kronometre');
+  return yeni;
+}
 
 test.beforeAll(() => davetKodunuKur());
 
@@ -33,7 +41,7 @@ test('kayıt: yanlış davet kodu içeri almaz, doğru kod alır', async ({ page
 
   await page.getByLabel('Davet kodu').fill(` ${KOD} `);
   await page.getByRole('button', { name: 'Başla' }).click();
-  await expect(page.getByRole('heading', { name: 'Ne çalışacaksın?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Günlük Hedeflerim' })).toBeVisible();
 });
 
 test('giriş: yanlış parola ve kullanılan e-posta anlaşılır hata verir', async ({ page, browser }) => {
@@ -61,13 +69,33 @@ test('alan ders listesini belirler; dil alanında YDT var', async ({ page }) => 
   await expect(page.locator('.secenekler button')).toHaveText(['Yabancı Dil', 'Deneme']);
 });
 
+test('sayısalcının kronometresinde sosyal dersler yoktur; eşit ağırlıkçınınkinde vardır', async ({ page, browser }) => {
+  await uyeOl(page, yeniEposta());
+  const sosyal = ['Tarih', 'Coğrafya', 'Felsefe', 'Din Kültürü'];
+  const dersler = (p: Page) => p.locator('.secenekler button').allTextContents();
+  expect(await dersler(page)).toEqual(['Türkçe', 'Paragraf', 'Matematik', 'Geometri', 'Fizik', 'Kimya', 'Biyoloji', 'Deneme']);
+  const { baglam, sayfa } = await cihaz(browser);
+  await uyeOl(sayfa, yeniEposta(), 'Eşit ağırlık');
+  expect(await dersler(sayfa)).toEqual(expect.arrayContaining(sosyal));
+  await baglam.close();
+
+  // Eski kayıt durur; düzeltirken bütün dersler seçilebilir.
+  await baslat(page, 'TYT', 'Fizik');
+  await durdur(page);
+  await satirlar(page).first().getByRole('button').click();
+  await page.getByLabel('Ders').selectOption({ label: 'TYT Tarih' });
+  await page.getByLabel('Dakika').fill('30');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(satirlar(page).first()).toContainText('TYT Tarih');
+});
+
 test('kalan gün', async ({ page }) => {
   await uyeOl(page, yeniEposta());
   await page.clock.setFixedTime(new Date('2027-06-18T12:00:00+03:00'));
-  await page.reload();
+  await yenile(page);
   await expect(page.locator('.sinav')).toHaveText(['1gün kaldıTYT, 19 Haziran', '2 günAYT, 20 Haziran']);
   await page.clock.setFixedTime(new Date('2027-06-20T09:00:00+03:00'));
-  await page.reload();
+  await yenile(page);
   await expect(page.locator('.sinav')).toHaveText(['YapıldıTYT, 19 Haziran', 'BugünAYT, 20 Haziran']);
 });
 
@@ -81,6 +109,7 @@ test('kronometre uygulama kapalıyken de sayar, kayıt listeye düşer', async (
   await page.close();
   await p.clock.setFixedTime(Date.now() + 95 * DK);
   await p.goto(ADRES);
+  await sekme(p, 'Kronometre');
   await expect(p.getByRole('timer')).toHaveText(/^1:35:/);
   await durdur(p);
   await expect(satirlar(p)).toHaveCount(1);
@@ -99,7 +128,7 @@ test('3 saati geçen kayıt onaylanmadan listeye girmez; kapatıp açınca soru 
   await expect(page.locator('.buyuk')).toHaveText('4 sa');
   await expect(satirlar(page)).toHaveCount(0);
 
-  await page.reload();
+  await yenile(page);
   await expect(page.locator('.buyuk')).toHaveText('4 sa');
   await page.getByRole('button', { name: 'Evet, doğru' }).click();
   await expect(satirlar(page)).toHaveCount(1);
@@ -121,14 +150,14 @@ test('onayda süre düzeltilebilir; 24 saati aşan süre olduğu gibi onaylanama
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(satirlar(page).first()).toContainText('2 sa 15 dk');
   // Gün adı bugüne göre yazılır; kayıt başladığı günde kalır.
-  await page.reload();
+  await yenile(page);
   await expect(satirlar(page).first()).toContainText('2 sa 15 dk');
   await expect(page.locator('.liste h3')).not.toContainText('Bugün');
 });
 
 test('cihaz saati geriyse kayıt atılmaz, süre sorulur', async ({ page }) => {
   await uyeOl(page, yeniEposta());
-  await baslat(page, 'TYT', 'Tarih');
+  await baslat(page, 'TYT', 'Geometri');
   await page.clock.setFixedTime(Date.now() - 2 * SA);
   await durdur(page);
   await expect(page.getByText('süre hesaplanamadı')).toBeVisible();
@@ -137,7 +166,7 @@ test('cihaz saati geriyse kayıt atılmaz, süre sorulur', async ({ page }) => {
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(satirlar(page).first()).toContainText('50 dk');
   await esitlendi(page);
-  await page.reload();
+  await yenile(page);
   await expect(satirlar(page).first()).toContainText('50 dk');
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
@@ -250,7 +279,7 @@ test('bayat ekrandan durdurma doğru kaydı ezmez; ret, kapatıp açınca da gö
   await expect(satirlar(tablet).first()).toContainText('1 sa 30 dk');
   await expect(satirlar(page).first()).toContainText('1 sa 30 dk');
   await tablet.getByRole('button', { name: 'Tamam' }).click();
-  await tablet.reload();
+  await yenile(tablet);
   await expect(satirlar(tablet).first()).toContainText('1 sa 30 dk');
   await expect(tablet.locator('.uyari')).toHaveCount(0);
   await baglam.close();
@@ -279,7 +308,7 @@ test('gönderilmemiş kayıtla çıkışta uyarır; kayıt yeniden girince gönd
   await esitlendi(page);
   await cevrimdisiHazir(page);
   await page.context().setOffline(true);
-  await baslat(page, 'TYT', 'Coğrafya');
+  await baslat(page, 'TYT', 'Paragraf');
   await durdur(page);
   await cik(page);
   await expect(page.getByRole('alert')).toContainText('Gönderilmemiş kayıtların var');
@@ -288,11 +317,11 @@ test('gönderilmemiş kayıtla çıkışta uyarır; kayıt yeniden girince gönd
 
   await page.context().setOffline(false);
   await girisYap(page, eposta);
-  await expect(satirlar(page).first()).toContainText('TYT Coğrafya');
+  await expect(satirlar(page).first()).toContainText('TYT Paragraf');
   await esitlendi(page);
   const { baglam, sayfa } = await cihaz(browser);
   await girisYap(sayfa, eposta);
-  await expect(satirlar(sayfa).first()).toContainText('TYT Coğrafya');
+  await expect(satirlar(sayfa).first()).toContainText('TYT Paragraf');
   await baglam.close();
 });
 
@@ -342,7 +371,7 @@ test('bayat ekrandan silme doğru kaydı silmez', async ({ page, browser }) => {
 
   await expect(tablet.getByRole('heading', { name: 'Bu kayıt silinemedi' })).toHaveCount(1, { timeout: 25_000 });
   await expect(satirlar(tablet).first()).toContainText('2 sa');
-  await page.reload();
+  await yenile(page);
   await expect(satirlar(page).first()).toContainText('2 sa');
   await esitlendi(page);
   await expect(satirlar(page)).toHaveCount(1);
@@ -389,7 +418,7 @@ test('çıkışta beklerken vazgeçilirse hesapta kalınır', async ({ page }) =
   await uyeOl(page, yeniEposta());
   await esitlendi(page);
   await page.context().setOffline(true);
-  await baslat(page, 'TYT', 'Felsefe');
+  await baslat(page, 'TYT', 'Geometri');
   await cik(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await page.context().setOffline(false);
