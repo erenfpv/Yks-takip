@@ -123,3 +123,67 @@ test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef 
   await expect(page.locator('.uyari')).toHaveCount(0);
   await esitlendi(page);
 });
+
+test('5. parçanın kuralı yapıştırılmamışsa: yalnız yeni bölümler kapanır, eski özellikler çalışır', async ({ page }) => {
+  await davetKodunuKur({ dongusuz: true });
+  const metin = (ad: string) =>
+    JSON.stringify({
+      denemeler: [
+        {
+          ...{ tarih: '2026-12-20', ad, sinav: 'TYT', dersler: { Türkçe: [39, 1, 0], Matematik: [40, 0, 0] } },
+          kacanlar: [{ ders: 'Türkçe', konu: 'Örnek konu', sonuc: 'yanlış' }],
+        },
+      ],
+    });
+  const iceAktar = async (ad: string) => {
+    await page.getByRole('button', { name: 'İçe aktar' }).click();
+    await page.getByLabel('Deneme metni').fill(metin(ad));
+    await page.getByRole('button', { name: 'Listeyi göster' }).click();
+  };
+  try {
+    await programliAc(page);
+    await expect(page.locator('.uyari:visible')).toHaveCount(0);
+    await satir(page, 'Örnek test').getByRole('checkbox').click();
+    await expect(satir(page, 'Örnek test').getByRole('checkbox')).toBeChecked();
+    await sekme(page, 'Denemelerim');
+    await expect(page.getByRole('heading', { name: 'Kaçan sorulara ve konu karnesine ulaşılamadı' })).toBeVisible();
+    // Deneme kaydedilir; kaçan soruların kaydedilemeyeceği önceden yazar.
+    await iceAktar('Örnek 1');
+    await expect(page.getByText('Kaçan sorular ve çıkan konular şimdi kaydedilemez')).toBeVisible();
+    await page.getByRole('button', { name: '1 denemeyi kaydet' }).click();
+    await expect(page.locator('.deneme-listesi li')).toHaveCount(1);
+    await page.locator('.deneme-listesi li').getByRole('button').click();
+    await expect(page.getByRole('button', { name: 'Soru ekle' })).toBeDisabled();
+    await expect(page.getByRole('region', { name: 'Kaçan sorular' })).toContainText('Kaçan sorular kapalı.');
+    // Denemeler eskisi gibi silinir.
+    await page.getByRole('button', { name: 'Sil', exact: true }).click();
+    await page.getByRole('button', { name: 'Evet, sil' }).click();
+    await expect(page.getByText('Henüz deneme yok')).toBeVisible();
+    await iceAktar('Örnek 2');
+    await page.getByRole('button', { name: '1 denemeyi kaydet' }).click();
+    await esitlendi(page);
+
+    // İnternetsiz açılışta ret bilinmez; yine de bu bölümler açılmaz, yazılanlar kaybolmaz.
+    await cevrimdisiHazir(page);
+    await page.context().setOffline(true);
+    await page.reload();
+    await sekme(page, 'Denemelerim');
+    await page.locator('.deneme-listesi li').getByRole('button').click();
+    await expect(page.getByRole('button', { name: 'Soru ekle' })).toBeDisabled();
+    await expect(page.getByRole('region', { name: 'Kaçan sorular' })).toContainText('ilk kez açmak için internet gerekiyor');
+    await page.goBack();
+    await page.context().setOffline(false);
+    await expect(page.getByRole('heading', { name: 'Kaçan sorulara ve konu karnesine ulaşılamadı' })).toBeVisible({
+      timeout: 25_000,
+    });
+  } finally {
+    await davetKodunuKur();
+  }
+  await page.getByRole('button', { name: 'Yeniden dene' }).click();
+  await expect(page.locator('.uyari')).toHaveCount(0);
+  // Kural gelince aynı metin, var olan denemeye yalnız kaçan soruları ekler.
+  await iceAktar('Örnek 2');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(page.getByRole('region', { name: 'Konu karnesi' })).toContainText('Örnek konu');
+  await esitlendi(page);
+});

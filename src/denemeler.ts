@@ -1,7 +1,9 @@
-import { collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc, type DocumentData } from 'firebase/firestore';
+import type { Analiz } from './analiz';
+import { collection, doc, onSnapshot, setDoc, updateDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { tariheGore, type Deneme, type DenemeVerisi } from './deneme';
 import { db } from './firebase';
 import type { DenemeGirdisi } from './gunluk';
+import { analizSilme } from './kayitlar';
 import { gonder, yeniKimlik } from './yazma';
 
 const denemeler = (uid: string) => collection(db, 'kullanicilar', uid, 'denemeler');
@@ -46,9 +48,11 @@ export function denemeleriDinle(
   );
 }
 
-export function denemeEkle(uid: string, veri: DenemeVerisi): void {
-  const d: Deneme = { ...veri, id: yeniKimlik(), durum: 'tamam', surum: yeniKimlik(), onceki: '' };
+/** Reddedilmiş deneme yeniden ekleniyorsa kimliği değişmez: kaçan soruları ona bağlıdır. */
+export function denemeEkle(uid: string, { tur, tarih, ad, sure, not, sonuclar }: DenemeVerisi, id = yeniKimlik()): string {
+  const d: Deneme = { ...{ tur, tarih, ad, sure, not, sonuclar }, id, durum: 'tamam', surum: yeniKimlik(), onceki: '' };
   void gonder(uid, { tur: 'yaz', deneme: d }, setDoc(denemeBelgesi(uid, d.id), belgeye(d)));
+  return d.id;
 }
 
 /** `eski`, formun açıldığı andaki hal: arada başka cihaz değiştirdiyse sunucu bunu reddeder. */
@@ -57,10 +61,19 @@ export function denemeGuncelle(uid: string, eski: Deneme, veri: DenemeVerisi): v
   void gonder(uid, { tur: 'yaz', deneme: d }, updateDoc(denemeBelgesi(uid, d.id), belgeye(d)));
 }
 
-/** Önce işaretler, sonra siler: işaret bayat ekrandan geldiyse sunucu ikisini de reddeder. */
-export function denemeSil(uid: string, eski: Deneme): void {
+/**
+ * Önce işaretler, sonra siler: işaret bayat ekrandan geldiyse sunucu ikisini de reddeder. Kaçan soruları
+ * denemeyle aynı anda gider; biri reddedilirse ikisi de kalır.
+ */
+export function denemeSil(uid: string, eski: Deneme, analiz: Analiz | null): void {
   const girdi: DenemeGirdisi = { tur: 'sil', deneme: { ...eski, surum: yeniKimlik(), onceki: eski.surum } };
   const belge = denemeBelgesi(uid, eski.id);
-  const isaret = updateDoc(belge, belgeye({ ...girdi.deneme, durum: 'siliniyor' }));
-  void gonder(uid, girdi, Promise.all([isaret, deleteDoc(belge)]));
+  const analizi = analiz && analizSilme(uid, analiz);
+  const isaret = writeBatch(db).update(belge, belgeye({ ...girdi.deneme, durum: 'siliniyor' }));
+  analizi?.isaret.ekle(isaret);
+  const silme = writeBatch(db).delete(belge);
+  analizi?.silme(silme);
+  const islem = Promise.all([isaret.commit(), silme.commit()]);
+  if (analizi) void gonder(uid, analizi.isaret.girdi, islem);
+  void gonder(uid, girdi, islem);
 }

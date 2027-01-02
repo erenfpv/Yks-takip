@@ -24,6 +24,7 @@ import {
   type YolDurumu,
 } from './kancalar';
 import { KapaliSatir } from './KapaliSatir';
+import { useKopyala } from './Kopyala';
 import { OnayKarti } from './Kronometre';
 import { Pencere } from './Pencere';
 import {
@@ -106,7 +107,7 @@ export function Program(p: Ozellik) {
   const [ekstra, setEkstra] = useState<{ hafta: string; gun: string; sira: number } | null>(null);
   const [silinecek, setSilinecek] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<Bilgi | null>(null);
-  const [kopya, setKopya] = useState<string | null>(null);
+  const [kopyala, kopyaPenceresi] = useKopyala((yazi) => setBilgi({ yer: 'dugmeler', yazi }));
   const [ay, setAy] = useState<string | null>(null);
   const [ayGorunumu, setAyGorunumu] = useState(true);
   const tablet = useEkran('(min-width: 700px)');
@@ -200,14 +201,6 @@ export function Program(p: Ozellik) {
     setBilgi(null);
     gezinme.ac({ sekme: 'program', tur: 'yazi', hafta, metin, temel, ret });
   };
-  async function kopyala(metin: string, sonra: string) {
-    try {
-      await navigator.clipboard.writeText(metin);
-      setBilgi({ yer: 'dugmeler', yazi: sonra });
-    } catch {
-      setKopya(metin);
-    }
-  }
   const bilgiYaz = (yer: Bilgi['yer']) =>
     bilgi?.yer === yer && (
       <p className="bilgi" role="status">
@@ -546,13 +539,7 @@ export function Program(p: Ozellik) {
           kapat={() => setSilinecek(null)}
         />
       )}
-      {kopya !== null && (
-        <Pencere baslik="Yazıyı buradan kopyala" kapat={() => setKopya(null)}>
-          <p className="soluk">Tarayıcı kendiliğinden kopyalamaya izin vermedi. Kutudaki yazının tamamını seçip kopyala.</p>
-          <textarea aria-label="Kopyalanacak yazı" rows={10} readOnly value={kopya} onFocus={(e) => e.target.select()} />
-          <button onClick={() => setKopya(null)}>Kapat</button>
-        </Pencere>
-      )}
+      {kopyaPenceresi}
     </>
   );
 }

@@ -20,9 +20,8 @@ import { db } from './firebase';
 import type { Alan } from './dersler';
 import type { OturumGirdisi } from './gunluk';
 import { tarihEkle } from './program';
-import type { BirlikteYazma } from './programlar';
 import { durdurmaSonucu, sureyiUygula, type Oturum } from './sure';
-import { gonder, yeniKimlik } from './yazma';
+import { gonder, yeniKimlik, type Yazim } from './yazma';
 
 const oturumlar = (uid: string) => collection(db, 'kullanicilar', uid, 'oturumlar');
 const oturumBelgesi = (uid: string, id: string) => doc(db, 'kullanicilar', uid, 'oturumlar', id);
@@ -78,10 +77,10 @@ interface Guncelleme {
 }
 
 /** Kaydın yeni haline göre (silinince null) bağlı görevde de değişmesi gereken, varsa. */
-export type Birlikte = (eski: Oturum, yeni: Oturum | null) => BirlikteYazma | null;
+export type Birlikte = (eski: Oturum, yeni: Oturum | null) => Yazim | null;
 
 /** Kaydı ve bağlı görevin düzeltmesini tek seferde gönderir. */
-function kaydiYaz(uid: string, yeni: Oturum, ek: BirlikteYazma | null): Promise<void> {
+function kaydiYaz(uid: string, yeni: Oturum, ek: Yazim | null): Promise<void> {
   const belge = oturumBelgesi(uid, yeni.id);
   if (!ek) return updateDoc(belge, belgeye(yeni));
   const yazim = writeBatch(db);

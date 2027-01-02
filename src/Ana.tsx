@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ayarlar } from './Ayarlar';
 import { bugunTarihi } from './deneme';
 import { Denemelerim } from './Denemelerim';
@@ -6,10 +6,11 @@ import type { Alan } from './dersler';
 import { dersAdi } from './dersler';
 import { useGezinme, type Sekme } from './gezinme';
 import { SoruPenceresi } from './GorevPencereleri';
-import { adimMi, denemeMi, ilerlemeMi, oturumMu, programMi, reddiKapat } from './gunluk';
+import { adimMi, analizMi, denemeMi, ilerlemeMi, karneMi, oturumMu, programMi, reddiKapat, type Girdi } from './gunluk';
 import {
   useCevrimici,
   useDenemeler,
+  useDongu,
   useGunluk,
   useKayitlar,
   useProgram,
@@ -17,6 +18,7 @@ import {
   useYolHaritasi,
 } from './kancalar';
 import { KalanGun } from './KalanGun';
+import { konulariTopla } from './karne';
 import { Calisan, OnayKarti, Secici } from './Kronometre';
 import { Liste } from './Liste';
 import { baslat, type Birlikte } from './oturumlar';
@@ -43,6 +45,11 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const { sekme } = gezinme;
   const { aciklar, sonlar, hata } = useKayitlar(uid, adet);
   const denemeler = useDenemeler(uid);
+  const dongu = useDongu(uid);
+  const konular = useMemo(
+    () => konulariTopla(denemeler.liste ?? [], dongu.analizler, dongu.karne),
+    [denemeler.liste, dongu.analizler, dongu.karne],
+  );
   const bekleyen = useGunluk('bekleyen', uid);
   const reddedilen = useGunluk('reddedilen', uid);
   const cevrimici = useCevrimici();
@@ -98,15 +105,17 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     !sonlar.onbellekten &&
     (denemeler.hata || !denemeler.onbellekten) &&
     (program.hata || !program.onbellekten) &&
-    (yol.hata || !yol.onbellekten);
+    (yol.hata || !yol.onbellekten) &&
+    (dongu.hata || !dongu.onbellekten);
   // Cihazdaki kopya sunucudakinden kısa olabilir: "daha eski" istendiyse ya da internetsiz silindiyse.
   const silinen = bekleyen.filter((g) => oturumMu(g) && g.tur === 'sil').length;
   const eksikOlabilir =
     !!sonlar?.onbellekten && (adet > SAYFA || sonlar.oturumlar.length + silinen > adet);
   const durum = !cevrimici ? 'yok' : esitlendi ? 'tamam' : 'suruyor';
 
+  const denemelerde = (g: Girdi) => denemeMi(g) || analizMi(g) || karneMi(g);
   const isaretli: Record<Sekme, boolean> = {
-    denemeler: reddedilen.some(denemeMi),
+    denemeler: reddedilen.some(denemelerde),
     kronometre: reddedilen.some(oturumMu),
     program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g)),
   };
@@ -198,7 +207,13 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             uid={uid}
             alan={alan}
             denemeler={denemeler}
-            reddedilen={reddedilen.filter(denemeMi)}
+            dongu={dongu}
+            konular={konular}
+            program={program}
+            bugun={bugun}
+            buHafta={programKapali ? null : buHafta}
+            bugunku={bugunku}
+            retler={reddedilen.filter(denemelerde)}
             cevrimici={cevrimici}
             gezinme={gezinme}
           />

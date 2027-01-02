@@ -16,17 +16,23 @@ import {
 import type { Alan } from './dersler';
 import { DenemeSilme } from './DenemeSilme';
 import { CubukGrafik, SonucGrafigi } from './Grafik';
+import { KacanSorular } from './KacanSorular';
+import type { DonguDurumu } from './kancalar';
+import type { KarneKonusu } from './karne';
 
 interface Ozellik {
+  uid: string;
   alan: Alan;
   /** null: açıkken başka bir cihazdan silindi. */
   deneme: Deneme | null;
   kapali: boolean;
+  dongu: DonguDurumu;
+  konular: Map<string, KarneKonusu>;
   duzelt: (d: Deneme) => void;
   sil: (d: Deneme) => void;
 }
 
-export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik) {
+export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, duzelt, sil }: Ozellik) {
   const [silinecek, setSilinecek] = useState<Deneme | null>(null);
   if (!d) return <p className="soluk">Bu deneme silinmiş.</p>;
 
@@ -103,6 +109,8 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
         </table>
       </section>
 
+      <KacanSorular key={d.id} uid={uid} alan={alan} deneme={d} dongu={dongu} konular={konular} />
+
       <div className="yanyana">
         <button disabled={kapali} onClick={() => duzelt(d)}>
           Düzelt
@@ -113,6 +121,7 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
         <DenemeSilme
           alan={alan}
           denemeler={[silinecek]}
+          analizler={dongu.analizler}
           sil={() => {
             setSilinecek(null);
             sil(silinecek);

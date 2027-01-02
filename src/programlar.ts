@@ -9,11 +9,10 @@ import {
   where,
   writeBatch,
   type DocumentData,
-  type WriteBatch,
 } from 'firebase/firestore';
 import { bugunTarihi } from './deneme';
 import { db } from './firebase';
-import { ilerlemeleriUnut, type IlerlemeGirdisi, type ProgramGirdisi } from './gunluk';
+import { ilerlemeleriUnut, type ProgramGirdisi } from './gunluk';
 import {
   emekVar,
   haftaKimligi,
@@ -26,7 +25,7 @@ import {
   type Konu,
 } from './program';
 import type { Degisiklik } from './programDegisikligi';
-import { gonder, yeniKimlik } from './yazma';
+import { gonder, yeniKimlik, type Yazim } from './yazma';
 
 const haftaBelgesi = (uid: string, id: string) => doc(db, 'kullanicilar', uid, 'haftalar', id);
 const ilerlemeler = (uid: string) => collection(db, 'kullanicilar', uid, 'ilerleme');
@@ -109,12 +108,7 @@ export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek
 }
 
 /** Kronometre kaydıyla birlikte tek seferde gönderilen görev düzeltmesi: kayıt reddedilirse bu da olmaz. */
-export interface BirlikteYazma {
-  girdi: IlerlemeGirdisi;
-  ekle: (yazim: WriteBatch) => void;
-}
-
-export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): BirlikteYazma {
+export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): Yazim {
   const i = ilerlemesi(g, { elle });
   return {
     girdi: { tur: 'yaz', ilerleme: i, dk, soru, sessiz: true },

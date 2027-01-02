@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { Adim } from './adim';
 import { adimlariDinle, hedefiDinle } from './adimlar';
-import { dinle, oku, type Girdi } from './gunluk';
+import { dinle, oku, type Girdi, type KayitYeri, type Kayitlar } from './gunluk';
 import type { Deneme } from './deneme';
 import { denemeleriDinle } from './denemeler';
 import {
@@ -11,6 +11,7 @@ import {
   sonlariDinle,
   type Dinleme,
 } from './oturumlar';
+import { kayitlariDinle } from './kayitlar';
 import {
   bagHaftasi,
   gorevBagi,
@@ -230,6 +231,78 @@ export function useYolHaritasi(uid: string): YolDurumu {
   };
 }
 
+const DONGU_YERLERI = ['analizler', 'karne'] as const satisfies KayitYeri[];
+type DonguListeleri = { [Y in (typeof DONGU_YERLERI)[number]]: Kayitlar[Y][] };
+
+/** Kaçan sorular ve karne. Yeni kural metni yayınlanmamışsa yalnız bunlar kapanır. */
+export interface DonguDurumu extends DonguListeleri {
+  /** Kayıtlar okundu, değiştirilebilir. */
+  acik: boolean;
+  /** Kapalıysa nedeni; daha okunuyorsa null. */
+  neden: string | null;
+  onbellekten: boolean;
+  hata: boolean;
+  yenidenDene: () => void;
+}
+
+const BOS_DONGU: DonguListeleri = { analizler: [], karne: [] };
+
+/**
+ * Cihaz bu kayıtları sunucudan bir kez okumadan değişiklik yapılamaz: kural metni eskiyse internetsizken
+ * yazılanlar reddedilirdi.
+ */
+export function useDongu(uid: string): DonguDurumu {
+  const [listeler, setListeler] = useState<Partial<DonguListeleri>>({});
+  const [taze, setTaze] = useState<Partial<Record<KayitYeri, boolean>>>({});
+  const [hata, setHata] = useState(false);
+  const [hazir, setHazir] = useState(() => hazirOku(donguAnahtari(uid)));
+  const [deneme, setDeneme] = useState(0);
+
+  useEffect(() => {
+    const birak = DONGU_YERLERI.map((yer) =>
+      kayitlariDinle(
+        uid,
+        yer,
+        (liste, onbellekten) => {
+          setListeler((l) => ({ ...l, [yer]: liste }));
+          setTaze((t) => ({ ...t, [yer]: !onbellekten }));
+        },
+        (e) => {
+          console.error(e);
+          setHata(true);
+        },
+      ),
+    );
+    return () => birak.forEach((b) => b());
+  }, [uid, deneme]);
+
+  const hepsiTaze = DONGU_YERLERI.every((y) => taze[y]);
+  useEffect(() => {
+    if (!hepsiTaze) return;
+    setHazir(true);
+    hazirYaz(donguAnahtari(uid));
+  }, [uid, hepsiTaze]);
+
+  const okundu = DONGU_YERLERI.every((y) => listeler[y]);
+  return {
+    ...BOS_DONGU,
+    ...listeler,
+    acik: !hata && hazir && okundu,
+    neden: hata
+      ? "Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir."
+      : hazir || !okundu
+        ? null
+        : 'Bu cihazda ilk kez açmak için internet gerekiyor.',
+    onbellekten: !hepsiTaze,
+    hata,
+    yenidenDene() {
+      setHata(false);
+      setTaze({});
+      setDeneme((n) => n + 1);
+    },
+  };
+}
+
 interface HaftaIcerigi {
   ilerlemeler: Ilerleme[] | null;
   /** Haftanın görevlerine bağlı kayıtlar. */
@@ -264,13 +337,22 @@ export interface ProgramDurumu {
   bagliEmek: (bag: string) => Emek | null;
 }
 
-const hazirAnahtari = (uid: string) => `yks-takip:program-hazir:${uid}`;
+const programAnahtari = (uid: string) => `yks-takip:program-hazir:${uid}`;
+const donguAnahtari = (uid: string) => `yks-takip:dongu-hazir:${uid}`;
 
-function hazirOku(uid: string): boolean {
+function hazirOku(anahtar: string): boolean {
   try {
-    return localStorage.getItem(hazirAnahtari(uid)) === '1';
+    return localStorage.getItem(anahtar) === '1';
   } catch {
     return false;
+  }
+}
+
+function hazirYaz(anahtar: string): void {
+  try {
+    localStorage.setItem(anahtar, '1');
+  } catch {
+    // Depolama kapalıysa bilgi bu açılış boyunca geçerlidir.
   }
 }
 
@@ -287,7 +369,7 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
   const [icerikler, setIcerikler] = useState<Record<string, HaftaIcerigi>>({});
   const [istenen, setIstenen] = useState<string[]>([]);
   const [hata, setHata] = useState(false);
-  const [hazir, setHazir] = useState(() => hazirOku(uid));
+  const [hazir, setHazir] = useState(() => hazirOku(programAnahtari(uid)));
   const [deneme, setDeneme] = useState(0);
   const dinlenen = useRef(new Map<string, () => void>());
 
@@ -305,11 +387,7 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
           setHata(false);
           if (onbellekten) return;
           setHazir(true);
-          try {
-            localStorage.setItem(hazirAnahtari(uid), '1');
-          } catch {
-            // Depolama kapalıysa bilgi bu açılış boyunca geçerlidir.
-          }
+          hazirYaz(programAnahtari(uid));
         },
         hatali,
       ),

@@ -8,7 +8,7 @@ const FS = 'http://127.0.0.1:8080/v1/projects/demo-yks/databases/(default)/docum
 const SAHIP = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
 /** Uygulama sahibinin yaptığını yapar: kural metnindeki KODUN yerine kodu yazıp yayınlar. */
-export async function davetKodunuKur({ denemesiz = false, programsiz = false, adimsiz = false } = {}) {
+export async function davetKodunuKur({ denemesiz = false, programsiz = false, adimsiz = false, dongusuz = false } = {}) {
   const depodaki = readFileSync('firestore.rules', 'utf8');
   let content = depodaki.replace("return 'KODUN';", `return '${KOD}';`);
   if (content === depodaki) throw new Error('Kural metninde KODUN satırı yok');
@@ -31,6 +31,13 @@ export async function davetKodunuKur({ denemesiz = false, programsiz = false, ad
   if (adimsiz) {
     // 3. parçadan önceki kural metni: yol haritası ve hedef çizgisi yok.
     for (const yeni of ['match /adimlar/', 'match /ayarlar/']) {
+      if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
+      content = content.replace(yeni, `match /yok-${yeni.slice(7)}`);
+    }
+  }
+  if (dongusuz) {
+    // 5. parçadan önceki kural metni: kaçan sorular ve karne yok.
+    for (const yeni of ['match /analizler/', 'match /karne/']) {
       if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
       content = content.replace(yeni, `match /yok-${yeni.slice(7)}`);
     }

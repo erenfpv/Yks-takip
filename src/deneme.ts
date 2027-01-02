@@ -121,15 +121,20 @@ export function dersSonucu(sonuclar: Sonuclar, ders: DenemeDersi | AltDal): Sonu
   return girilen.length === altlar.length ? topla(girilen) : null;
 }
 
-/** Toplam net. Dersin kendisi yoksa girilen alt dalları sayılır. Hiçbir şey yoksa null. */
-export function toplamNet(sonuclar: Sonuclar, dersler: DenemeDersi[]): number | null {
+/** Bütün dersler. Dersin kendisi yoksa girilen alt dalları sayılır. Hiçbir şey yoksa null. */
+export function toplamSonuc(sonuclar: Sonuclar, dersler: DenemeDersi[]): Sonuc | null {
   const parcalar: Sonuc[] = [];
   for (const ders of dersler) {
     const s = dersSonucu(sonuclar, ders);
     if (s) parcalar.push(s);
     else for (const a of ders.altlar) if (sonuclar[a.id]) parcalar.push(sonuclar[a.id]!);
   }
-  return parcalar.length === 0 ? null : net(topla(parcalar));
+  return parcalar.length === 0 ? null : topla(parcalar);
+}
+
+export function toplamNet(sonuclar: Sonuclar, dersler: DenemeDersi[]): number | null {
+  const t = toplamSonuc(sonuclar, dersler);
+  return t && net(t);
 }
 
 /** Toplama giren her dersi var mı? Yoksa toplam olduğundan düşük görünür. */

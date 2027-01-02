@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Deneme } from '../../src/deneme';
 import {
+  adresi,
   bekleyeneEkle,
   gosterilecekRetler,
   ilerlemeleriUnut,
@@ -188,4 +189,27 @@ it('ret geldikten sonra, uyarı çıkmadan aynı kayda yeni değişiklik yapıl�
   expect(goster([g('B', 'A'), g('C', 'B')], ['B'])).toEqual([]);
   // Kullanıcı kaydı sildiyse öncekiler aranmaz.
   expect(goster([g('B', 'A'), g('C', 'X', 'sil')], ['B', 'C'], 'C')).toEqual([]);
+});
+
+it('deneme ile analizinin kimliği aynıdır; biri öbürünün günlüğünü silmez', () => {
+  const analiz = (surum: string, onceki: string, tur: 'yaz' | 'sil' = 'yaz'): Girdi => ({
+    ...{ tur, yer: 'analizler', temel: null },
+    kayit: { id: 'd', kacanlar: {}, konular: {}, durum: 'tamam', surum, onceki },
+  });
+  expect(adresi(analiz('A', ''))).toBe('analizler/d');
+  expect(adresi({ tur: 'yaz', deneme: deneme('B') })).toBe('denemeler/d');
+
+  // Kabul edilen deneme, analizin silme girdisini kendi zincirine katmaz.
+  bekleyeneEkle('u8', analiz('S', 'R', 'sil'));
+  bekleyeneEkle('u8', { tur: 'yaz', deneme: { ...deneme('B'), onceki: '' } });
+  kabulYaz('u8', 'B');
+  expect(oku('bekleyen', 'u8').map((g) => kayitOf(g).surum)).toEqual(['S']);
+
+  reddet('u9', analiz('A', ''));
+  reddet('u9', { tur: 'sil', deneme: deneme('B') });
+  expect(kalan('u9')).toEqual(['A', 'B']);
+
+  // Kimliği rastgele değildir: başka cihaz aynı kaydı açtıysa bizimki kabul edilmemiştir.
+  expect(kabulEdildi(analiz('A', ''), { surum: 'Z', onceki: '' })).toBe(false);
+  expect(kabulEdildi(analiz('A', ''), { surum: 'A', onceki: '' })).toBe(true);
 });

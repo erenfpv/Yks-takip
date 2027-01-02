@@ -2949,3 +2949,75 @@ tr.alt th {
     border-radius: 6px;
   }
 }
+
+/* ---- Kaçan sorular ve konu karnesi ---- */
+
+.soru-karti h3 {
+  margin-bottom: 2px;
+}
+
+.soru-listesi li + li,
+.konu-karnesi li + li,
+.dikkat-listesi li + li {
+  border-top: 1px solid var(--cizgi);
+}
+
+.soru-satiri {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.soru-satiri.konu {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 6px 0;
+}
+
+.soru-satiri .gorev-bilgi {
+  display: block;
+  font-weight: 400;
+}
+
+.soru-satiri > .soluk,
+.soru-satiri > .ikaz {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.soru-no {
+  color: var(--soluk);
+  font: 400 22px/1 var(--dar);
+}
+
+.konu-karnesi li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+  margin-right: -8px;
+  padding: 4px 0;
+}
+
+.dikkat-listesi li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.dikkat-notu {
+  margin: 2px 0 0 17px;
+}
+
+.degissin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}

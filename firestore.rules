@@ -121,6 +121,46 @@ service cloud.firestore {
         && a.onceki is string && a.onceki.size() <= 64;
     }
 
+    // Bir denemenin kaçan soruları ve çıkan konuları. Satırlara tek tek bakılmaz: işlem sınırı aşılır.
+    function analizGecerli(a) {
+      return a.keys().hasOnly(['kacanlar', 'konular', 'durum', 'surum', 'onceki'])
+        && a.keys().hasAll(['kacanlar', 'konular', 'durum', 'surum', 'onceki'])
+        && a.kacanlar is map && a.kacanlar.size() <= 400
+        && a.konular is map && a.konular.size() <= 400
+        && a.durum in ['tamam', 'siliniyor']
+        && a.surum is string && a.surum.size() > 0 && a.surum.size() <= 64
+        && a.onceki is string && a.onceki.size() <= 64;
+    }
+
+    function analizYolu(uid, id) {
+      return /databases/$(database)/documents/kullanicilar/$(uid)/analizler/$(id);
+    }
+
+    // Kaçan sorularını görmemiş bir cihaz denemeyi silemez: ikisi birlikte işaretlenmelidir.
+    function analiziKalmaz(uid, id) {
+      return !existsAfter(analizYolu(uid, id))
+        || getAfter(analizYolu(uid, id)).data.durum == 'siliniyor';
+    }
+
+    // Silinmiş denemeye geç gelen kaçan soru sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
+    function denemesiVar(uid, id) {
+      return getAfter(/databases/$(database)/documents/kullanicilar/$(uid)/denemeler/$(id)).data.durum == 'tamam';
+    }
+
+    function konuGecerli(k) {
+      return k.keys().hasOnly(['sinav', 'ders', 'ad', 'yeniAd', 'calistim', 'tekrarlar', 'durum', 'surum', 'onceki'])
+        && k.keys().hasAll(['sinav', 'ders', 'ad', 'yeniAd', 'calistim', 'tekrarlar', 'durum', 'surum', 'onceki'])
+        && k.sinav in ['tyt', 'ayt']
+        && k.ders is string && k.ders.size() > 0 && k.ders.size() <= 40
+        && k.ad is string && k.ad.size() > 0 && k.ad.size() <= 100
+        && k.yeniAd is string && k.yeniAd.size() <= 100
+        && k.calistim is list && k.calistim.size() <= 1000
+        && k.tekrarlar is map && k.tekrarlar.size() <= 1000
+        && k.durum in ['tamam', 'siliniyor']
+        && k.surum is string && k.surum.size() > 0 && k.surum.size() <= 64
+        && k.onceki is string && k.onceki.size() <= 64;
+    }
+
     // Silinmiş haftaya geç gelen işaret sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
     function haftasiVar(uid, i) {
       return i.durum == 'siliniyor'
@@ -167,6 +207,31 @@ service cloud.firestore {
           && request.resource.data.onceki == '';
         allow update: if uye(uid)
           && denemeGecerli(request.resource.data)
+          && guncelDegisiklik()
+          && (request.resource.data.durum == 'tamam' || analiziKalmaz(uid, denemeId));
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      // Kimliği denemeninkiyle aynıdır.
+      match /analizler/{denemeId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && analizGecerli(request.resource.data)
+          && denemesiVar(uid, denemeId)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && analizGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /karne/{konuId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && konuGecerli(request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && konuGecerli(request.resource.data)
           && guncelDegisiklik();
         allow delete: if uye(uid) && silinebilir();
       }

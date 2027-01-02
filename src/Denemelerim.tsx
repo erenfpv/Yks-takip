@@ -1,5 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Aktar } from './Aktar';
+import type { AnalizListeleri } from './aktarma';
+import type { Analiz, AnalizVerisi } from './analiz';
 import {
   SOSYAL,
   bransDersleri,
@@ -29,24 +31,39 @@ import { denemeEkle, denemeGuncelle, denemeSil } from './denemeler';
 import { DenemeSayfasi } from './DenemeSayfasi';
 import { DenemeSilme } from './DenemeSilme';
 import type { Alan } from './dersler';
+import { AnalizReddi, KarneReddi } from './DonguRetleri';
 import type { useGezinme } from './gezinme';
 import { CizgiGrafik, MiniCizgi, type Nokta } from './Grafik';
-import { reddiKapat, type DenemeGirdisi } from './gunluk';
-import type { DenemeDurumu } from './kancalar';
+import { analizMi, denemeMi, karneMi, reddiKapat, type DenemeGirdisi, type Girdi } from './gunluk';
+import type { DenemeDurumu, DonguDurumu, ProgramDurumu } from './kancalar';
+import { Karne } from './Karne';
+import type { KarneKonusu } from './karne';
+import { analizYaz } from './kayitlar';
 import { dersRengi } from './ortakDers';
+import type { Gorev, Hafta } from './program';
+import { yeniKimlik } from './yazma';
 
 interface Ozellik {
   uid: string;
   alan: Alan;
   denemeler: DenemeDurumu;
-  reddedilen: DenemeGirdisi[];
+  dongu: DonguDurumu;
+  konular: Map<string, KarneKonusu>;
+  program: ProgramDurumu;
+  bugun: string;
+  buHafta: Hafta | null;
+  bugunku: Gorev[];
+  /** Bu sekmede gösterilecek bütün retler. */
+  retler: Girdi[];
   cevrimici: boolean;
   gezinme: ReturnType<typeof useGezinme>;
 }
 
 const BOS: Deneme[] = [];
 
-export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezinme }: Ozellik) {
+export function Denemelerim(ozellik: Ozellik) {
+  const { uid, alan, denemeler, dongu, konular, retler, cevrimici, gezinme } = ozellik;
+  const reddedilen = retler.filter(denemeMi);
   const { hata, onbellekten, yenidenDene } = denemeler;
   const liste = denemeler.liste ?? BOS;
   const hazir = denemeler.liste !== null;
@@ -64,7 +81,7 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
     for (const d of silinecekler) {
       // Daha önce silinemediyse eski uyarısı kapanır; yine silinemezse yenisi çıkar.
       for (const r of reddedilen) if (r.tur === 'sil' && r.deneme.id === d.id) reddiKapat(uid, r.deneme.surum);
-      denemeSil(uid, d);
+      denemeSil(uid, d, dongu.analizler.find((a) => a.id === d.id) ?? null);
     }
   };
 
@@ -80,6 +97,17 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
               sonra yeniden dene. Kronometre bundan etkilenmez.
             </p>
             <button onClick={yenidenDene}>Yeniden dene</button>
+          </div>
+        )}
+
+        {dongu.hata && !hata && (
+          <div className="kutu uyari" role="alert">
+            <h2>Kaçan sorulara ve konu karnesine ulaşılamadı</h2>
+            <p>
+              Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir. Yapıştırıp yayınladıktan bir dakika
+              sonra yeniden dene. Denemelerin, programın ve kronometre bundan etkilenmez.
+            </p>
+            <button onClick={dongu.yenidenDene}>Yeniden dene</button>
           </div>
         )}
 
@@ -110,6 +138,13 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
               {r.tur === 'sil' ? 'Tamam' : 'Bu sayıları sil'}
             </button>
           </div>
+        ))}
+
+        {retler.filter(analizMi).map((r) => (
+          <AnalizReddi key={r.kayit.surum} uid={uid} r={r} denemeler={liste} dongu={dongu} />
+        ))}
+        {retler.filter(karneMi).map((r) => (
+          <KarneReddi key={r.kayit.surum} uid={uid} r={r} dongu={dongu} konular={konular} />
         ))}
 
         <div className="deneme-izgarasi">
@@ -151,9 +186,11 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
           {liste.length > 0 && (
             <div className="sutun">
               <DersGrafikleri liste={liste} alan={alan} />
+              <Karne {...ozellik} />
               <DenemeListesi
                 liste={liste}
                 alan={alan}
+                analizler={dongu.analizler}
                 kapali={hata}
                 ac={(id) => ac({ sekme: 'denemeler', tur: 'deneme', id })}
                 sil={sil}
@@ -170,9 +207,12 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
           </button>
           {g.tur === 'deneme' && (
             <DenemeSayfasi
+              uid={uid}
               alan={alan}
               deneme={liste.find((d) => d.id === g.id) ?? null}
               kapali={hata}
+              dongu={dongu}
+              konular={konular}
               duzelt={formuAc}
               sil={(d) => {
                 kapat();
@@ -190,7 +230,8 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
               vazgec={geri}
               kaydet={(veri) => {
                 if (g.eski) denemeGuncelle(uid, g.eski, veri);
-                else denemeEkle(uid, veri);
+                // Kaydedilemeyen deneme kendi kimliğiyle yeniden eklenir; kaçan soruları ona bağlıdır.
+                else denemeEkle(uid, veri, reddedilen.find((r) => r.deneme.surum === g.ret)?.deneme.id);
                 if (g.ret) reddiKapat(uid, g.ret);
                 kapat();
               }}
@@ -200,10 +241,26 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
             <Aktar
               alan={alan}
               mevcut={liste}
-              internetGerek={!cevrimici || onbellekten}
-              kaydet={(yeniler) => {
-                for (const v of yeniler) denemeEkle(uid, v);
-                setBilgi(`${yeniler.length} deneme eklendi.`);
+              internetGerek={!cevrimici || onbellekten || (dongu.acik && dongu.onbellekten)}
+              dongu={dongu}
+              konular={konular}
+              kaydet={(yeniler, eklenenler) => {
+                for (const { veri, analiz } of yeniler) {
+                  const id = denemeEkle(uid, veri);
+                  if (analiz.kacanlar || analiz.konular) void analizYaz(uid, id, null, listeleriKoy(null, analiz));
+                }
+                for (const { deneme, analiz } of eklenenler) {
+                  const eski = dongu.analizler.find((a) => a.id === deneme.id) ?? null;
+                  void analizYaz(uid, deneme.id, eski, listeleriKoy(eski, analiz));
+                }
+                setBilgi(
+                  [
+                    yeniler.length > 0 && `${yeniler.length} deneme eklendi.`,
+                    eklenenler.length > 0 && `${eklenenler.length} denemenin kaçan soruları eklendi.`,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                );
                 kapat();
               }}
             />
@@ -212,6 +269,15 @@ export function Denemelerim({ uid, alan, denemeler, reddedilen, cevrimici, gezin
       )}
     </>
   );
+}
+
+/** Metinde olmayan liste olduğu gibi kalır. */
+function listeleriKoy(eski: AnalizVerisi | null, { kacanlar, konular }: AnalizListeleri): AnalizVerisi {
+  const kimlikle = <T,>(liste: T[]): Record<string, T> => Object.fromEntries(liste.map((x) => [yeniKimlik(), x]));
+  return {
+    kacanlar: kacanlar ? kimlikle(kacanlar) : (eski?.kacanlar ?? {}),
+    konular: konular ? kimlikle(konular) : (eski?.konular ?? {}),
+  };
 }
 
 const nokta = (d: Deneme, deger: number): Nokta => ({
@@ -427,12 +493,13 @@ function DersGrafikleri({ liste, alan }: { liste: Deneme[]; alan: Alan }) {
 interface ListeOzelligi {
   liste: Deneme[];
   alan: Alan;
+  analizler: Analiz[];
   kapali: boolean;
   ac: (id: string) => void;
   sil: (silinecekler: Deneme[]) => void;
 }
 
-function DenemeListesi({ liste, alan, kapali, ac, sil }: ListeOzelligi) {
+function DenemeListesi({ liste, alan, analizler, kapali, ac, sil }: ListeOzelligi) {
   /** İşaretlenen kimlikler. null: seçim kapalı. */
   const [secim, setSecim] = useState<string[] | null>(null);
   const [silinecekler, setSilinecekler] = useState<Deneme[] | null>(null);
@@ -520,6 +587,7 @@ function DenemeListesi({ liste, alan, kapali, ac, sil }: ListeOzelligi) {
         <DenemeSilme
           alan={alan}
           denemeler={silinecekler}
+          analizler={analizler}
           sil={() => {
             setSilinecekler(null);
             setSecim(null);
