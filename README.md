@@ -45,8 +45,8 @@ Bu dosya bütün kayıtlarına erişir. Kimseye gönderme; GitHub'a, sohbete ya 
 **D. Cloudflare'de programı kur**
 1. [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) adresinde ücretsiz hesap aç. Kart bilgisi gerekmez.
 2. Soldan **Workers & Pages**'e gir, **Create application**'a (ya da **Create**) bas. **Hello World** seçeneğini seç. Ad kutusuna `yks-bildirim` yaz, **Deploy**.
-3. **Edit code**'a bas. Açılan ekranda soldaki yazının tamamını sil.
-4. [bildirim/worker.js](bildirim/worker.js) dosyasını aç, sağ üstteki kopyalama simgesine (**Copy raw file**) bas. Kopyaladığını Cloudflare'deki boş alana yapıştır, **Deploy**'a bas. Sağdaki önizlemede hata yazısı çıkarsa önemseme: bu programın sayfası yoktur, yalnızca saatinde çalışır.
+3. **Edit code**'a bas. Tarayıcı sayfayı Türkçeye çevirdiyse çeviriyi kapat; çeviri düğmeleri bozabilir. Açılan ekranda soldaki yazının içine tıkla, tamamını seç (Ctrl+A) ve sil. Hiç satır kalmasın.
+4. [bildirim/worker.js](bildirim/worker.js) dosyasını aç, sağ üstteki kopyalama simgesine (**Copy raw file**) bas. Kopyaladığını Cloudflare'deki boş alana bir kez yapıştır. Buraya kural metni (`firestore.rules`) yapıştırılmaz. Sağdaki önizlemede "YKS Takip bildirim programı kurulu" yazmalı. Yazıyorsa **Deploy**'a bas. Yazmıyorsa 3. adıma dön: hepsini sil, dosyayı yeniden kopyalayıp bir kez yapıştır.
 
 **E. Gizli anahtarı Cloudflare'e ver**
 1. `yks-bildirim` sayfasına dön, **Settings → Variables and Secrets → Add**.

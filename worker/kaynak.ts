@@ -283,5 +283,10 @@ async function calistir(zaman: number, ortam: Ortam): Promise<void> {
 }
 
 export default {
+  /** Programın sayfası: Cloudflare'in önizlemesinde hata yerine bu yazar. Hiçbir kayıt okunmaz. */
+  fetch: (): Response =>
+    new Response('YKS Takip bildirim programı kurulu.', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    }),
   scheduled: (olay: { scheduledTime: number }, ortam: Ortam): Promise<void> => calistir(olay.scheduledTime, ortam),
 };
