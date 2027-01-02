@@ -1,7 +1,10 @@
-import { collection, deleteDoc, doc, onSnapshot, updateDoc, type WriteBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, updateDoc, where, type WriteBatch } from 'firebase/firestore';
 import type { Analiz, AnalizVerisi } from './analiz';
+import { bugunTarihi } from './deneme';
 import { db } from './firebase';
+import { GERIYE_BAKIS } from './gunSonu';
 import { kayitMi, oku, type KayitGirdisi, type KayitYeri, type Kayitlar } from './gunluk';
+import { tarihEkle } from './program';
 import { birlikteGonder, gonder, yeniKimlik, type Yazim } from './yazma';
 
 /** Öğrenme döngüsünün kayıtları. Hepsi aynı damga ve silme kuralıyla yazılır. */
@@ -20,8 +23,10 @@ export function kayitlariDinle<Y extends KayitYeri>(
   al: (liste: Kayitlar[Y][], onbellekten: boolean) => void,
   hata: (e: Error) => void,
 ) {
+  const hepsi = collection(db, 'kullanicilar', uid, yer);
   return onSnapshot(
-    collection(db, 'kullanicilar', uid, yer),
+    // Kapanan günler birikir; eskileri gerekmez.
+    yer === 'gunler' ? query(hepsi, where('gun', '>=', tarihEkle(bugunTarihi(), -GERIYE_BAKIS))) : hepsi,
     { includeMetadataChanges: true },
     (s) =>
       al(
@@ -69,13 +74,17 @@ export function kayitSil<Y extends KayitYeri>(uid: string, yer: Y, eski: Kayitla
 export const analizYaz = (uid: string, denemeId: string, eski: Analiz | null, veri: AnalizVerisi): Promise<boolean> =>
   kayitYaz(uid, 'analizler', eski, { id: denemeId, kacanlar: veri.kacanlar, konular: veri.konular });
 
-/** Denemeyle birlikte giden analizin iki adımlı silmesi. Reddi, denemenin uyarısı bildirir. */
-export function analizSilme(uid: string, eski: Analiz): { isaret: Yazim; silme: (b: WriteBatch) => void } {
+/** Başka bir yazmayla birlikte giden iki adımlı silme. Reddi, o yazmanın uyarısı bildirir. */
+export function birlikteSilme<Y extends KayitYeri>(
+  uid: string,
+  yer: Y,
+  eski: Kayitlar[Y],
+): { isaret: Yazim; silme: (b: WriteBatch) => void } {
   const damga = { surum: yeniKimlik(), onceki: eski.surum };
-  const belge = belgesi(uid, 'analizler', eski.id);
+  const belge = belgesi(uid, yer, eski.id);
   return {
     isaret: {
-      girdi: { tur: 'sil', yer: 'analizler', kayit: { ...eski, ...damga }, temel: null, sessiz: true },
+      girdi: { tur: 'sil', yer, kayit: { ...eski, ...damga }, temel: null, sessiz: true } as KayitGirdisi,
       ekle: (b) => b.update(belge, { durum: 'siliniyor', ...damga }),
     },
     silme: (b) => b.delete(belge),

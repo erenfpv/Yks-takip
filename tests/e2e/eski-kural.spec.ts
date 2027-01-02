@@ -145,6 +145,7 @@ test('5. parçanın kuralı yapıştırılmamışsa: yalnız yeni bölümler kap
     await expect(page.locator('.uyari:visible')).toHaveCount(0);
     await satir(page, 'Örnek test').getByRole('checkbox').click();
     await expect(satir(page, 'Örnek test').getByRole('checkbox')).toBeChecked();
+    await expect(page.getByText('Tekrar, Günü kapat ve Sonraya kapalı.')).toBeVisible();
     await sekme(page, 'Denemelerim');
     await expect(page.getByRole('heading', { name: 'Kaçan sorulara ve konu karnesine ulaşılamadı' })).toBeVisible();
     // Deneme kaydedilir; kaçan soruların kaydedilemeyeceği önceden yazar.

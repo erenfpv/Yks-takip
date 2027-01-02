@@ -1,6 +1,7 @@
 import type { Adim, AdimVerisi } from './adim';
 import type { Analiz } from './analiz';
 import type { Deneme } from './deneme';
+import type { GunKaydi, SonrayaIsi } from './gunSonu';
 import type { KonuKaydi } from './karne';
 import type { Ilerleme } from './program';
 import type { Oturum } from './sure';
@@ -32,6 +33,8 @@ export type AdimGirdisi = { tur: 'yaz' | 'sil'; adim: Adim; temel: AdimVerisi | 
 export interface Kayitlar {
   analizler: Analiz;
   karne: KonuKaydi;
+  gunler: GunKaydi;
+  sonraya: SonrayaIsi;
 }
 export type KayitYeri = keyof Kayitlar;
 /** `temel`: değişikliğin dayandığı hal. Yeni kayıtta yoktur. */
@@ -48,6 +51,8 @@ export const adimMi = (g: Girdi): g is AdimGirdisi => 'adim' in g;
 export const kayitMi = (g: Girdi): g is KayitGirdisi => 'kayit' in g;
 export const analizMi = (g: Girdi): g is KayitGirdisi<'analizler'> => kayitMi(g) && g.yer === 'analizler';
 export const karneMi = (g: Girdi): g is KayitGirdisi<'karne'> => kayitMi(g) && g.yer === 'karne';
+export const gunMu = (g: Girdi): g is KayitGirdisi<'gunler'> => kayitMi(g) && g.yer === 'gunler';
+export const sonrayaMi = (g: Girdi): g is KayitGirdisi<'sonraya'> => kayitMi(g) && g.yer === 'sonraya';
 export const sessizMi = (g: Girdi): boolean => 'sessiz' in g && g.sessiz === true;
 export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
   if (denemeMi(g)) return g.deneme;
@@ -226,8 +231,8 @@ export function kabulEdildi(girdi: Girdi, sunucu: { surum: string; onceki: strin
   if (girdi.tur === 'sil') return sunucu === null;
   if (!sunucu) return false;
   const { surum, onceki } = kayitOf(girdi);
-  // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Hafta ve görev işareti
-  // iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
-  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi) || adimMi(girdi))) return true;
+  // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Öbürleri (hafta, görev işareti,
+  // analiz, konu, gün) iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
+  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi) || adimMi(girdi) || sonrayaMi(girdi))) return true;
   return sunucu.surum === surum || sunucu.onceki === surum;
 }

@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot, setDoc, updateDoc, writeBatch, type Docume
 import { tariheGore, type Deneme, type DenemeVerisi } from './deneme';
 import { db } from './firebase';
 import type { DenemeGirdisi } from './gunluk';
-import { analizSilme } from './kayitlar';
+import { birlikteSilme } from './kayitlar';
 import { gonder, yeniKimlik } from './yazma';
 
 const denemeler = (uid: string) => collection(db, 'kullanicilar', uid, 'denemeler');
@@ -68,7 +68,7 @@ export function denemeGuncelle(uid: string, eski: Deneme, veri: DenemeVerisi): v
 export function denemeSil(uid: string, eski: Deneme, analiz: Analiz | null): void {
   const girdi: DenemeGirdisi = { tur: 'sil', deneme: { ...eski, surum: yeniKimlik(), onceki: eski.surum } };
   const belge = denemeBelgesi(uid, eski.id);
-  const analizi = analiz && analizSilme(uid, analiz);
+  const analizi = analiz && birlikteSilme(uid, 'analizler', analiz);
   const isaret = writeBatch(db).update(belge, belgeye({ ...girdi.deneme, durum: 'siliniyor' }));
   analizi?.isaret.ekle(isaret);
   const silme = writeBatch(db).delete(belge);

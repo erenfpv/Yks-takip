@@ -36,8 +36,8 @@ export async function davetKodunuKur({ denemesiz = false, programsiz = false, ad
     }
   }
   if (dongusuz) {
-    // 5. parçadan önceki kural metni: kaçan sorular ve karne yok.
-    for (const yeni of ['match /analizler/', 'match /karne/']) {
+    // 5. parçadan önceki kural metni: bu kayıtların hiçbirine izin yok.
+    for (const yeni of ['match /analizler/', 'match /karne/', 'match /gunler/', 'match /sonraya/']) {
       if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
       content = content.replace(yeni, `match /yok-${yeni.slice(7)}`);
     }

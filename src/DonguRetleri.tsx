@@ -12,7 +12,7 @@ import { reddiKapat, type KayitGirdisi } from './gunluk';
 import type { DonguDurumu } from './kancalar';
 import { adDegisikligi, kimligiBul, konuVerisi, type KarneKonusu } from './karne';
 import { analizYaz, kayitYaz } from './kayitlar';
-import { gunYaz } from './program';
+import { gunYaz, type Gorev } from './program';
 
 /** Öğrenme döngüsünün kabul edilmeyen değişiklikleri. Yalnızca dokunulan satırlar yeniden uygulanır. */
 
@@ -140,6 +140,66 @@ export function KarneReddi({
         Değişikliğimi yeniden uygula
       </button>
       <button onClick={kapat}>Kayıtlı olan kalsın</button>
+    </div>
+  );
+}
+
+export function GunReddi({
+  uid,
+  r,
+  dongu,
+  gorevBul,
+}: {
+  uid: string;
+  r: KayitGirdisi<'gunler'>;
+  dongu: DonguDurumu;
+  gorevBul: (bag: string) => Gorev | null;
+}) {
+  const { kayit, temel } = r;
+  const birakilan = kayit.birakilan.filter((b) => !temel?.birakilan.includes(b));
+  const kapat = () => reddiKapat(uid, kayit.surum);
+  return (
+    <div className="kutu uyari" role="alert">
+      <h2>"Günü kapat" kartındaki değişiklik kaydedilemedi</h2>
+      <p>{gunYaz(kayit.gun)}</p>
+      <Satirlar
+        satirlar={[
+          ...birakilan.map((b) => `Bıraktım: ${gorevBul(b)?.ad ?? 'programdan çıkan bir iş'}`),
+          ...(kayit.kapandi && !temel?.kapandi ? ['Kartı kapattın.'] : []),
+          ...(kayit.soruKapandi && !temel?.soruKapandi ? ['"Bugün sorma" dedin.'] : []),
+        ]}
+      />
+      <p className="soluk">Başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. İşlerin yerinde duruyor.</p>
+      <button
+        className="vurgulu"
+        disabled={!dongu.acik}
+        onClick={() => {
+          const simdiki = dongu.gunler.find((k) => k.id === kayit.id) ?? null;
+          void kayitYaz(uid, 'gunler', simdiki, {
+            ...{ id: kayit.id, gun: kayit.gun },
+            kapandi: kayit.kapandi || !!simdiki?.kapandi,
+            soruKapandi: kayit.soruKapandi || !!simdiki?.soruKapandi,
+            birakilan: [...new Set([...(simdiki?.birakilan ?? []), ...birakilan])],
+          });
+          kapat();
+        }}
+      >
+        Değişikliğimi yeniden uygula
+      </button>
+      <button onClick={kapat}>Kayıtlı olan kalsın</button>
+    </div>
+  );
+}
+
+export function SonrayaReddi({ uid, r }: { uid: string; r: KayitGirdisi<'sonraya'> }) {
+  return (
+    <div className="kutu uyari" role="alert">
+      <h2>{r.tur === 'sil' ? '"Sonraya"daki bu iş silinemedi' : 'Bu iş "Sonraya"ya geçemedi'}</h2>
+      <p>
+        {r.kayit.ad}, {r.kayit.ders}
+      </p>
+      <p className="soluk">Başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir. Son hali aşağıda duruyor.</p>
+      <button onClick={() => reddiKapat(uid, r.kayit.surum)}>Tamam</button>
     </div>
   );
 }

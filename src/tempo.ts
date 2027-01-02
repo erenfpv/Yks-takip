@@ -5,7 +5,7 @@ import { haftaSkoru, type HaftaKaynagi } from './skor';
 
 /** En çok bu kadar haftaya bakılır. */
 const HAFTA_SAYISI = 4;
-const EN_AZ_ORNEK = 2;
+export const EN_AZ_ORNEK = 2;
 /** Ortalamanın hem bu katını hem de bu kadar dakika fazlasını aşan plan gerçekçi değildir. */
 const KAT = 1.3;
 const FAZLA = 30;

@@ -231,6 +231,26 @@ export function bugununTekrarlari(
     .map((k) => ({ konular: [k], karma: false }));
 }
 
+/** Önümüzdeki yedi günde gelecek tekrarlar, gelme sırasıyla; yedi günün payı kadar. */
+export function gelecekTekrarlar(
+  konular: Iterable<KarneKonusu>,
+  durumlar: Map<string, KonuDurumu>,
+  bugun: string,
+): KarneKonusu[] {
+  const hepsi = [...konular];
+  const { sirala } = kayipSirasi(hepsi, durumlar);
+  const son = tarihEkle(bugun, 7);
+  /** Günü geçmiş olanlar bugün gelmiş sayılır. */
+  const gelis = (k: KarneKonusu) => {
+    const g = durumlar.get(k.id)?.gelis;
+    return g ? (g < bugun ? bugun : g) : null;
+  };
+  return hepsi
+    .filter((k) => gelis(k) !== null && gelis(k)! <= son && gelis(k)! < SINAV_GUNU[k.sinav])
+    .sort((a, b) => gelis(a)!.localeCompare(gelis(b)!) || sirala(a, b))
+    .slice(0, 7 * GUNLUK_TEKRAR);
+}
+
 // ---- Tekrarın Ekstra işi ----
 
 const ON_EK = 'tekrar-';

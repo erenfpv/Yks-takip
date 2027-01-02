@@ -1,30 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hedefiYaz } from './adimlar';
 import { AyKarti, ayYaz } from './AyKarti';
+import { claudeEki } from './claudeEki';
 import { bugunTarihi } from './deneme';
 import type { Alan } from './dersler';
+import { GunReddi, SonrayaReddi } from './DonguRetleri';
 import type { useGezinme } from './gezinme';
 import { EkstraPenceresi, EmekPenceresi } from './GorevPencereleri';
 import { GunIsleri, GunKarti, TekrarOnerileri } from './GunIsleri';
 import {
   adimMi,
+  gunMu,
   ilerlemeMi,
   programMi,
   reddiKapat,
+  sonrayaMi,
   type Girdi,
   type IlerlemeGirdisi,
   type ProgramGirdisi,
 } from './gunluk';
+import { GunuKapat } from './GunuKapat';
 import {
   useEkran,
   useEksikOlabilir,
   useTekSefer,
+  useYaklasti,
   type DonguDurumu,
   type HaftaninHali,
   type ProgramDurumu,
   type YolDurumu,
 } from './kancalar';
 import { KapaliSatir } from './KapaliSatir';
+import type { KarneKonusu } from './karne';
 import { useKopyala } from './Kopyala';
 import { OnayKarti } from './Kronometre';
 import { Pencere } from './Pencere';
@@ -61,8 +68,10 @@ import { DersOzetTablosu, DersTablosu } from './ProgramTablosu';
 import { TARIF, programYaz } from './programYazisi';
 import { Ok } from './Simge';
 import type { TekrarDurumu } from './Tekrar';
-import { tekrarIsiMi } from './tekrar';
+import { tekrarIsiMi, type KonuDurumu } from './tekrar';
+import { tempoHaftalari } from './tempo';
 import { haftaSkoru } from './skor';
+import { Sonraya } from './Sonraya';
 import type { Oturum } from './sure';
 import {
   ayTablosu,
@@ -87,6 +96,8 @@ interface Ozellik {
   gorevBaslat: ((g: Gorev) => void) | null;
   tekrar: TekrarDurumu;
   dongu: DonguDurumu;
+  konular: Map<string, KarneKonusu>;
+  durumlar: Map<string, KonuDurumu>;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
   onaylar: Oturum[];
   reddedilen: Girdi[];
@@ -99,7 +110,7 @@ interface Ozellik {
 type Bilgi = { yer: 'ust' | 'program' | 'dugmeler'; yazi: string };
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, onaylar, reddedilen, cevrimici } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, konular, durumlar, onaylar, reddedilen, cevrimici } = p;
   const { gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
@@ -199,6 +210,31 @@ export function Program(p: Ozellik) {
   const ozetler = ayVerisi ? dersOzetleri(ayVerisi.tablo, bugun) : [];
   const ayAcik = tablet && ayGorunumu;
 
+  // ---- "Haftayı Claude'a gönder" ----
+  // Son haftalar, düğmeye yaklaşılınca ya da basılınca okunur. Basıldıysa okununca kopyalanır.
+  const altBolum = useRef<HTMLDivElement>(null);
+  const altta = useYaklasti(altBolum);
+  const [gonderilecek, setGonderilecek] = useState(false);
+  const tempolar = tempoHaftalari(haftalar, null, bugun);
+  const tempoIdleri = altta || gonderilecek ? tempolar.map((h) => h.id).join(' ') : '';
+  useEffect(() => {
+    for (const id of tempoIdleri.split(' ').filter(Boolean)) izle(id);
+  }, [tempoIdleri, izle]);
+  const tempoKaynaklari = tempolar.flatMap((h) => program.icerik(h) ?? []);
+  const tempoHazir = tempoKaynaklari.length === tempolar.length;
+  const claudeaGonder = () => {
+    if (!acik || !icerik || !skor) return;
+    const sonuc = haftaSonucu(acik, icerik.gorevler, icerik.konular, skor);
+    const ek = claudeEki(tempoKaynaklari, konular, durumlar, alan, bugun);
+    void kopyala(`${sonuc}\n${ek}`.trimEnd(), 'Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.');
+  };
+  const kopyalanir = gonderilecek && tempoHazir;
+  useEffect(() => {
+    if (!kopyalanir) return;
+    setGonderilecek(false);
+    claudeaGonder();
+  });
+
   const silinen = haftalar.find((h) => h.id === silinecek) ?? null;
   const silinenIcerik = silinen && program.icerik(silinen);
   // Soru açıkken hafta başka cihazda silindiyse pencere kapanır.
@@ -254,6 +290,12 @@ export function Program(p: Ozellik) {
         {reddedilen.filter(adimMi).map((r) => (
           <AdimReddi key={r.adim.surum} uid={uid} r={r} yol={yol} />
         ))}
+        {reddedilen.filter(gunMu).map((r) => (
+          <GunReddi key={r.kayit.surum} uid={uid} r={r} dongu={dongu} gorevBul={program.gorevBul} />
+        ))}
+        {reddedilen.filter(sonrayaMi).map((r) => (
+          <SonrayaReddi key={r.kayit.surum} uid={uid} r={r} />
+        ))}
         {onaylar.map((o) => (
           <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} tamamlandi={tamamlandi} />
         ))}
@@ -261,6 +303,17 @@ export function Program(p: Ozellik) {
         {eksik && (
           <p className="ikaz">İnternete ulaşılamıyor: bu haftanın işaretleri ve dakikaları eksik görünebilir.</p>
         )}
+
+        <GunuKapat
+          uid={uid}
+          dongu={dongu}
+          program={program}
+          buHafta={buHafta}
+          bugun={bugun}
+          saat={zaman.getHours()}
+          cevrimici={cevrimici}
+          tekrar={tekrar}
+        />
 
         <div className={ayAcik ? 'program-izgarasi ay-acik' : 'program-izgarasi'}>
           <div className="sutun gun-alani">
@@ -311,7 +364,7 @@ export function Program(p: Ozellik) {
                   />
                 )
               )}
-              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar kapalı. {dongu.neden}</p>}
+              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar, Günü kapat ve Sonraya kapalı. {dongu.neden}</p>}
               {(bugunMu || !buHafta) && (
                 <button
                   disabled={kapali || !bugunMu || !icerik}
@@ -471,6 +524,11 @@ export function Program(p: Ozellik) {
                 )}
               </>
             )}
+            {dongu.sonraya.length > 0 && (
+              <KapaliSatir baslik="Sonraya" bilgi={`${dongu.sonraya.length} iş`}>
+                <Sonraya uid={uid} isler={dongu.sonraya} buHafta={kapali || !dongu.acik ? null : buHafta} bugun={bugun} />
+              </KapaliSatir>
+            )}
             <KapaliSatir baslik="Yol Haritası" bilgi={yolBilgisi(yol)}>
               <YolHaritasi uid={uid} yol={yol} cevrimici={cevrimici} />
             </KapaliSatir>
@@ -487,20 +545,16 @@ export function Program(p: Ozellik) {
             )}
           </div>
 
-          <div className="program-alti">
+          <div className="program-alti" ref={altBolum}>
             {bilgiYaz('dugmeler')}
             <button onClick={() => void kopyala(TARIF, 'Tarif kopyalandı. Claude sohbetine yapıştır.')}>Tarifi kopyala</button>
             {acik && icerik && (
               <>
                 <button
-                  onClick={() =>
-                    void kopyala(
-                      haftaSonucu(acik, icerik.gorevler, icerik.konular, skor!),
-                      'Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.',
-                    )
-                  }
+                  disabled={gonderilecek}
+                  onClick={() => (tempoHazir ? claudeaGonder() : setGonderilecek(true))}
                 >
-                  Haftayı Claude’a gönder
+                  {gonderilecek ? 'Hazırlanıyor…' : 'Haftayı Claude’a gönder'}
                 </button>
                 <button className="yazi-dugme tehlike" disabled={kapali} onClick={() => setSilinecek(acik.id)}>
                   Bu haftayı sil

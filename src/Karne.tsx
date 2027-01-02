@@ -136,7 +136,7 @@ export function Karne({ uid, alan, dongu, konular, durumlar, program, bugun, buH
 }
 
 function KonuSatiri({
-  satir: { konu, kacan, bos, sebep },
+  satir: { konu, kacan, bos, sebepler },
   durum,
   calistim,
   bugun,
@@ -169,7 +169,7 @@ function KonuSatiri({
         <p className="gorev-bilgi">
           {konu.ders}, {sayi}
         </p>
-        {sebep && <p className="gorev-bilgi">En sık: {sebepAdi(sebep)}</p>}
+        {sebepler[0] && <p className="gorev-bilgi">En sık: {sebepAdi(sebepler[0].sebep)}</p>}
         <p className="gorev-bilgi">Son çalışma: {sonGun ? gunAyYaz(sonGun, bugun) : '–'}</p>
       </div>
       <button

@@ -161,6 +161,36 @@ service cloud.firestore {
         && k.onceki is string && k.onceki.size() <= 64;
     }
 
+    function gunGecerli(id, g) {
+      return g.keys().hasOnly(['gun', 'kapandi', 'soruKapandi', 'birakilan', 'durum', 'surum', 'onceki'])
+        && g.keys().hasAll(['gun', 'kapandi', 'soruKapandi', 'birakilan', 'durum', 'surum', 'onceki'])
+        && tarihMi(g.gun) && id == g.gun
+        && g.kapandi is bool && g.soruKapandi is bool
+        && g.birakilan is list && g.birakilan.size() <= 600
+        && g.durum in ['tamam', 'siliniyor']
+        && g.surum is string && g.surum.size() > 0 && g.surum.size() <= 64
+        && g.onceki is string && g.onceki.size() <= 64;
+    }
+
+    function sonrayaGecerli(i) {
+      return i.keys().hasOnly(['gun', 'sira', 'ders', 'ad', 'tur', 'yer', 'tahmini', 'hedefSoru', 'not',
+          'durum', 'surum', 'onceki'])
+        && i.keys().hasAll(['gun', 'sira', 'ders', 'ad', 'tur', 'yer', 'tahmini', 'hedefSoru', 'not',
+          'durum', 'surum', 'onceki'])
+        && tarihMi(i.gun)
+        && i.sira is int && i.sira >= 0
+        && i.ders is string && i.ders.size() <= 40
+        && i.ad is string && i.ad.size() > 0 && i.ad.size() <= 200
+        && i.tur in ['hedef', 'yetisirse', 'ekstra']
+        && i.yer in ['ev', 'okul']
+        && (i.tahmini == null || (i.tahmini is int && i.tahmini > 0 && i.tahmini <= 1440))
+        && (i.hedefSoru == null || (i.hedefSoru is int && i.hedefSoru > 0 && i.hedefSoru <= 2000))
+        && i.not is string && i.not.size() <= 500
+        && i.durum in ['tamam', 'siliniyor']
+        && i.surum is string && i.surum.size() > 0 && i.surum.size() <= 64
+        && i.onceki is string && i.onceki.size() <= 64;
+    }
+
     // Silinmiş haftaya geç gelen işaret sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
     function haftasiVar(uid, i) {
       return i.durum == 'siliniyor'
@@ -232,6 +262,28 @@ service cloud.firestore {
           && request.resource.data.onceki == '';
         allow update: if uye(uid)
           && konuGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /gunler/{gun} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && gunGecerli(gun, request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && gunGecerli(gun, request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /sonraya/{isId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && sonrayaGecerli(request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && sonrayaGecerli(request.resource.data)
           && guncelDegisiklik();
         allow delete: if uye(uid) && silinebilir();
       }

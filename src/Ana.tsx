@@ -6,7 +6,19 @@ import type { Alan } from './dersler';
 import { dersAdi } from './dersler';
 import { useGezinme, type Sekme } from './gezinme';
 import { SoruPenceresi } from './GorevPencereleri';
-import { adimMi, analizMi, denemeMi, ilerlemeMi, karneMi, oturumMu, programMi, reddiKapat, type Girdi } from './gunluk';
+import {
+  adimMi,
+  analizMi,
+  denemeMi,
+  gunMu,
+  ilerlemeMi,
+  karneMi,
+  oturumMu,
+  programMi,
+  reddiKapat,
+  sonrayaMi,
+  type Girdi,
+} from './gunluk';
 import {
   useCevrimici,
   useDenemeler,
@@ -149,7 +161,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const isaretli: Record<Sekme, boolean> = {
     denemeler: reddedilen.some(denemelerde),
     kronometre: reddedilen.some(oturumMu),
-    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g)),
+    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g) || gunMu(g) || sonrayaMi(g)),
   };
 
   return (
@@ -263,6 +275,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             gorevBaslat={gorevBaslat}
             tekrar={tekrar}
             dongu={dongu}
+            konular={konular}
+            durumlar={durumlar}
             onaylar={onaylar.filter((o) => o.gorev)}
             reddedilen={reddedilen}
             cevrimici={cevrimici}

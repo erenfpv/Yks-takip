@@ -48,7 +48,7 @@ const kayit = (ad: string, ek: Partial<KonuKaydi> = {}): KonuKaydi => ({
 const topla = (denemeler: Deneme[], analizler: Analiz[], kayitlar: KonuKaydi[] = []) =>
   konulariTopla(denemeler, analizler, kayitlar);
 const ozet = (konular: ReturnType<typeof topla>, sinav: 'tyt' | 'ayt' = 'tyt') =>
-  karneSatirlari(konular.values(), sinav).map((s) => [s.konu.ad, s.kacan, s.bos, s.sebep]);
+  karneSatirlari(konular.values(), sinav).map((s) => [s.konu.ad, s.kacan, s.bos, s.sebepler[0]?.sebep ?? null]);
 
 it('karne: son beş denemeye bakar, çok kaybettiren üstte; daha eskide kaçan en sonda', () => {
   const denemeler = [1, 2, 3, 4, 5, 6, 7].map((n) => deneme(n));

@@ -179,8 +179,8 @@ export interface KarneSatiri {
   /** Son beş denemede kaçan soru; konu yalnızca daha eskilerde kaçtıysa 0. */
   kacan: number;
   bos: number;
-  /** En sık sebep; hiçbiri yazılmadıysa null. */
-  sebep: Sebep | null;
+  /** Yazılmış sebepler ve kaç kez yazıldıkları, çoktan aza. */
+  sebepler: { sebep: Sebep; sayi: number }[];
 }
 
 /** Kaçan sorusu girilmiş son beş denemede kaybettirdiği soruya göre. */
@@ -192,10 +192,11 @@ export function karneSatirlari(konular: Iterable<KarneKonusu>, sinav: Sinav): Ka
   return buSinav
     .map((konu): KarneSatiri => {
       const sorular = konu.kacanlar.filter(({ deneme }) => sonlar.has(deneme.id)).map(({ soru }) => soru);
-      const sayi = (s: Sebep) => sorular.filter((x) => x.sebep === s).length;
       // Sayıları eşitse listede önce gelen.
-      const enSik = SEBEPLER.reduce<Sebep | null>((en, { id }) => (sayi(id) > (en ? sayi(en) : 0) ? id : en), null);
-      return { konu, kacan: sorular.length, bos: sorular.filter((x) => x.sonuc === 'bos').length, sebep: enSik };
+      const sebepler = SEBEPLER.map(({ id }) => ({ sebep: id, sayi: sorular.filter((x) => x.sebep === id).length }))
+        .filter(({ sayi }) => sayi > 0)
+        .sort((a, b) => b.sayi - a.sayi);
+      return { konu, kacan: sorular.length, bos: sorular.filter((x) => x.sonuc === 'bos').length, sebepler };
     })
     .sort(
       (a, b) =>
