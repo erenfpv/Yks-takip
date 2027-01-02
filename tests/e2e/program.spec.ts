@@ -212,6 +212,8 @@ test('kronometre kaydının silinmesi kabul edilmezse görevin elle düzeltmesi 
   await saat(page, PAZARTESI + 50 * DK);
   await satir(page, 'Örnek test').getByRole('button', { name: 'Durdur' }).click();
   await page.getByRole('button', { name: 'Soru çözmedim' }).click();
+  // Düzeltme, pencere açılırken görünen süreye göre hesaplanır; önce kronometrenin süresi satırda görünmelidir.
+  await expect(satir(page, 'Örnek test')).toContainText('50 dk çalışıldı');
   await page.getByRole('button', { name: 'Örnek test: Düzelt' }).first().click();
   await page.getByLabel('Çalışılan dakika').fill('40');
   await page.getByRole('button', { name: 'Kaydet' }).click();

@@ -6,7 +6,7 @@ import type { Ilerleme } from '../../src/program';
 import derlenmis from '../../bildirim/worker.js';
 import { ilerleme, kur } from './yardim';
 
-const worker = derlenmis as { scheduled: (o: { scheduledTime: number }, ortam: object) => Promise<void> };
+const worker = derlenmis as { fetch: () => Response; scheduled: (o: { scheduledTime: number }, ortam: object) => Promise<void> };
 
 // Anahtar her çalışmada yeniden üretilir; hiçbir gerçek bilgi yoktur.
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -210,6 +210,13 @@ it('ücretsiz planın 50 istek sınırı aşılmaz; kalanların sırası ertesi 
   expect(gidilen[0]!.length).toBeGreaterThanOrEqual(8);
   expect(gidilen[0]).not.toEqual(gidilen[1]);
   expect(gunluk[0]).toMatch(/"atlanan":1\d/);
+});
+
+it('sayfası yalnızca kurulu olduğunu yazar, hiçbir şey okumaz', async () => {
+  const cevap = worker.fetch();
+  expect(cevap.status).toBe(200);
+  expect(await cevap.text()).toBe('YKS Takip bildirim programı kurulu.');
+  expect(istekler).toEqual([]);
 });
 
 it('servis hesabı eksik ya da bozuksa söylenir; anahtar günlüğe ve hataya yazılmaz', async () => {

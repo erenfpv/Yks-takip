@@ -748,5 +748,9 @@ async function calistir(zaman, ortam) {
 	console.log(tur, JSON.stringify(sayilar));
 	if (sayilar.hatali > 0 && sayilar.gonderilen === 0) throw new Error("Hiç bildirim gönderilemedi.");
 }
-var kaynak_default = { scheduled: (olay, ortam) => calistir(olay.scheduledTime, ortam) };
+var kaynak_default = {
+	/** Programın sayfası: Cloudflare'in önizlemesinde hata yerine bu yazar. Hiçbir kayıt okunmaz. */
+	fetch: () => new Response("YKS Takip bildirim programı kurulu.", { headers: { "Content-Type": "text/plain; charset=utf-8" } }),
+	scheduled: (olay, ortam) => calistir(olay.scheduledTime, ortam)
+};
 export { kaynak_default as default };

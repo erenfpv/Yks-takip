@@ -310,7 +310,9 @@ const ALANLAR: { alan: keyof AdimVerisi; ad: string; yaz: (a: AdimVerisi) => str
 /** Kabul edilmeyen değişiklik: yalnızca kullanıcının dokunduğu alanlar yeniden uygulanabilir. */
 export function AdimReddi({ uid, r, yol }: { uid: string; r: AdimGirdisi; yol: YolDurumu }) {
   const { adim: a } = r;
-  const simdiki = yol.adimlar?.find((x) => x.id === a.id) ?? null;
+  // Liste okunamaz olunca kaydedilmemiş hal ekranda takılı kalabilir; o, kayıtlı olan değildir.
+  const okunamadi = yol.hata || yol.adimlar === null;
+  const simdiki = (!okunamadi && yol.adimlar?.find((x) => x.id === a.id)) || null;
   const degisen = degisenler(a, r.temel);
   const kapat = () => reddiKapat(uid, a.surum);
 
@@ -337,13 +339,15 @@ export function AdimReddi({ uid, r, yol }: { uid: string; r: AdimGirdisi; yol: Y
         ))}
       </ul>
       <p className="soluk">
-        {simdiki
-          ? 'Başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir.'
-          : 'Bu adım kayıtlı değil: eklenememiş ya da başka bir cihazda silinmiş olabilir.'}
+        {okunamadi
+          ? 'Yol haritası şu an okunamıyor. Yazdıkların burada duruyor; okununca buradan yeniden kaydedebilirsin.'
+          : simdiki
+            ? 'Başka bir cihazda değişmiş ya da cihazda yer kalmamış olabilir.'
+            : 'Bu adım kayıtlı değil: eklenememiş ya da başka bir cihazda silinmiş olabilir.'}
       </p>
       <button
         className="vurgulu"
-        disabled={yol.hata || yol.adimlar === null}
+        disabled={okunamadi}
         onClick={() => {
           if (simdiki) void adimDegistir(uid, simdiki, degisen);
           else adimlariEkle(uid, [a.ad], adimVerisi(a), yol.adimlar ?? []);

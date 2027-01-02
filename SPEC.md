@@ -421,6 +421,7 @@ genel/bildirim                    { anahtar }     uygulama sahibi elle yazar
 - Firestore'u REST ile okur, Firebase Cloud Messaging ile gönderir. Zamanlama (UTC): `30 14 * * *` ve `0 20 * * *`.
 - Ücretsiz planda çalışma başına 10 ms işlemci ve 50 dış istek sınırı vardır. Yalnızca bildirimi açık hesaplar okunur: 17.30'da kişi başına iki, 23.00'te dört sorgu. İstek hakkı yetmezse kalan kişilere o gün gönderilmez; sıra her gün değişir.
 - Servis hesabı anahtarı yalnızca Cloudflare'de gizli değişken (`SERVIS_HESABI`) olarak durur. Depoya, siteye, günlüğe ya da testlere yazılmaz. Günlüğe yalnızca sayılar yazılır.
+- Programın sayfası yalnızca kurulu olduğunu yazar; hiçbir kayıt okumaz.
 
 ### Bilinen sınır
 Firebase'de e-postayla hesap açma herkese açıktır; davet kodu hesabı değil, **veri yazmayı** engeller. Kodsuz açılan hesap boş kalır, hiçbir şey okuyamaz ve yazamaz.
