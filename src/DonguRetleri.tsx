@@ -203,3 +203,19 @@ export function SonrayaReddi({ uid, r }: { uid: string; r: KayitGirdisi<'sonraya
     </div>
   );
 }
+
+export function CihazReddi({ uid, r }: { uid: string; r: KayitGirdisi<'cihazlar'> }) {
+  const { aksam, gece, surum } = r.kayit;
+  return (
+    <div className="kutu uyari" role="alert">
+      <h2>Bildirim ayarın kaydedilemedi</h2>
+      {r.tur === 'yaz' && (
+        <p>
+          Seçtiğin: 17.30 {aksam ? 'açık' : 'kapalı'}, 23.00 {gece ? 'açık' : 'kapalı'}
+        </p>
+      )}
+      <p className="soluk">Şimdiki hali Ayarlar’daki "Bildirimler"de yazar. Yanlışsa oradan değiştir.</p>
+      <button onClick={() => reddiKapat(uid, surum)}>Tamam</button>
+    </div>
+  );
+}

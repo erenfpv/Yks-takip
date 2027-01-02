@@ -231,10 +231,10 @@ export function useYolHaritasi(uid: string): YolDurumu {
   };
 }
 
-const DONGU_YERLERI = ['analizler', 'karne', 'gunler', 'sonraya'] as const satisfies KayitYeri[];
+const DONGU_YERLERI = ['analizler', 'karne', 'gunler', 'sonraya', 'cihazlar'] as const satisfies KayitYeri[];
 type DonguListeleri = { [Y in (typeof DONGU_YERLERI)[number]]: Kayitlar[Y][] };
 
-/** Kaçan sorular, karne, kapanan günler ve "Sonraya". Yeni kural metni yayınlanmamışsa yalnız bunlar kapanır. */
+/** Kaçan sorular, karne, kapanan günler, "Sonraya" ve bildirimi açık cihazlar. Yeni kural metni yayınlanmamışsa yalnız bunlar kapanır. */
 export interface DonguDurumu extends DonguListeleri {
   /** Kayıtlar okundu, değiştirilebilir. */
   acik: boolean;
@@ -245,7 +245,7 @@ export interface DonguDurumu extends DonguListeleri {
   yenidenDene: () => void;
 }
 
-const BOS_DONGU: DonguListeleri = { analizler: [], karne: [], gunler: [], sonraya: [] };
+const BOS_DONGU: DonguListeleri = { analizler: [], karne: [], gunler: [], sonraya: [], cihazlar: [] };
 
 /**
  * Cihaz bu kayıtları sunucudan bir kez okumadan değişiklik yapılamaz: kural metni eskiyse internetsizken

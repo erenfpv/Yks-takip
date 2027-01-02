@@ -9,11 +9,13 @@ interface Ozellik {
   eposta: string;
   /** Kaydedilmemiş yazısı olan sekmeler. */
   yarimlar: Sekme[];
+  /** Bu cihazın bildirimini kapatır; açık değilse bir şey yapmaz. */
+  bildirimiKapat: () => Promise<void>;
   kapat: () => void;
 }
 
-export function Cikis({ eposta, yarimlar, kapat }: Ozellik) {
-  const [durum, setDurum] = useState<'sor' | 'bekle' | 'uyar'>('sor');
+export function Cikis({ eposta, yarimlar, bildirimiKapat, kapat }: Ozellik) {
+  const [durum, setDurum] = useState<'sor' | 'bekle' | 'uyar' | 'cikiyor'>('sor');
 
   // Beklerken "Vazgeç" denirse çıkış yapılmaz.
   const acik = useRef(true);
@@ -34,6 +36,9 @@ export function Cikis({ eposta, yarimlar, kapat }: Ozellik) {
         return;
       }
     }
+    setDurum('cikiyor');
+    await bildirimiKapat();
+    await hepsiGonderildi(3000);
     await signOut(auth);
   }
 
@@ -54,10 +59,12 @@ export function Cikis({ eposta, yarimlar, kapat }: Ozellik) {
         <p className="hata">Haftalık Programım'da kaydetmediğin bir yazı var. Çıkarsan yazdıkların kaybolur.</p>
       )}
       <div className="yanyana">
-        <button className="tehlike" disabled={durum === 'bekle'} onClick={() => void cik()}>
+        <button className="tehlike" disabled={durum === 'bekle' || durum === 'cikiyor'} onClick={() => void cik()}>
           {durum === 'uyar' ? 'Yine de çık' : 'Çık'}
         </button>
-        <button onClick={kapat}>Vazgeç</button>
+        <button disabled={durum === 'cikiyor'} onClick={kapat}>
+          Vazgeç
+        </button>
       </div>
     </Pencere>
   );

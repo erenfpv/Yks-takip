@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Ayarlar } from './Ayarlar';
+import { useBildirim } from './bildirim';
 import { bugunTarihi } from './deneme';
 import { Denemelerim } from './Denemelerim';
 import type { Alan } from './dersler';
@@ -9,6 +10,7 @@ import { SoruPenceresi } from './GorevPencereleri';
 import {
   adimMi,
   analizMi,
+  cihazMi,
   denemeMi,
   gunMu,
   ilerlemeMi,
@@ -61,6 +63,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const { aciklar, sonlar, hata } = useKayitlar(uid, adet);
   const denemeler = useDenemeler(uid);
   const dongu = useDongu(uid);
+  const bildirim = useBildirim(uid, dongu);
   const konular = useMemo(
     () => konulariTopla(denemeler.liste ?? [], dongu.analizler, dongu.karne),
     [denemeler.liste, dongu.analizler, dongu.karne],
@@ -97,6 +100,18 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   useEffect(() => {
     void navigator.storage?.persist?.().catch(() => {});
   }, []);
+
+  // Uygulama açıkken bildirime dokunulursa: public/bildirim-sw.js
+  useEffect(() => {
+    const gelen = (e: MessageEvent<{ tur?: string } | null>) => {
+      if (e.data?.tur !== 'programi-ac') return;
+      setAyarlar(false);
+      gezinme.sekmeSec('program');
+      window.scrollTo(0, 0);
+    };
+    navigator.serviceWorker?.addEventListener('message', gelen);
+    return () => navigator.serviceWorker?.removeEventListener('message', gelen);
+  });
 
   const calisanlar = aciklar?.oturumlar.filter((o) => o.durum === 'acik') ?? [];
   const onaylar = aciklar?.oturumlar.filter((o) => o.durum === 'onay') ?? [];
@@ -161,7 +176,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const isaretli: Record<Sekme, boolean> = {
     denemeler: reddedilen.some(denemelerde),
     kronometre: reddedilen.some(oturumMu),
-    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g) || gunMu(g) || sonrayaMi(g)),
+    program: reddedilen.some((g) => ilerlemeMi(g) || programMi(g) || adimMi(g) || gunMu(g) || sonrayaMi(g) || cihazMi(g)),
   };
 
   return (
@@ -275,6 +290,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             gorevBaslat={gorevBaslat}
             tekrar={tekrar}
             dongu={dongu}
+            bildirim={bildirim}
+            ayarlariAc={() => setAyarlar(true)}
             konular={konular}
             durumlar={durumlar}
             onaylar={onaylar.filter((o) => o.gorev)}
@@ -291,7 +308,16 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
         </p>
 
         {/* Gizli bir sekmenin içinde kalmasın diye pencereler burada durur. */}
-        {ayarlar && <Ayarlar eposta={eposta} alan={alan} yarimlar={gezinme.yarimlar()} kapat={() => setAyarlar(false)} />}
+        {ayarlar && (
+          <Ayarlar
+            eposta={eposta}
+            alan={alan}
+            yarimlar={gezinme.yarimlar()}
+            bildirim={bildirim}
+            dongu={dongu}
+            kapat={() => setAyarlar(false)}
+          />
+        )}
         {soruSor && (
           <SoruPenceresi
             uid={uid}

@@ -1,5 +1,6 @@
 import type { Adim, AdimVerisi } from './adim';
 import type { Analiz } from './analiz';
+import type { Cihaz } from './bildirim';
 import type { Deneme } from './deneme';
 import type { GunKaydi, SonrayaIsi } from './gunSonu';
 import type { KonuKaydi } from './karne';
@@ -35,6 +36,7 @@ export interface Kayitlar {
   karne: KonuKaydi;
   gunler: GunKaydi;
   sonraya: SonrayaIsi;
+  cihazlar: Cihaz;
 }
 export type KayitYeri = keyof Kayitlar;
 /** `temel`: değişikliğin dayandığı hal. Yeni kayıtta yoktur. */
@@ -53,6 +55,7 @@ export const analizMi = (g: Girdi): g is KayitGirdisi<'analizler'> => kayitMi(g)
 export const karneMi = (g: Girdi): g is KayitGirdisi<'karne'> => kayitMi(g) && g.yer === 'karne';
 export const gunMu = (g: Girdi): g is KayitGirdisi<'gunler'> => kayitMi(g) && g.yer === 'gunler';
 export const sonrayaMi = (g: Girdi): g is KayitGirdisi<'sonraya'> => kayitMi(g) && g.yer === 'sonraya';
+export const cihazMi = (g: Girdi): g is KayitGirdisi<'cihazlar'> => kayitMi(g) && g.yer === 'cihazlar';
 export const sessizMi = (g: Girdi): boolean => 'sessiz' in g && g.sessiz === true;
 export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
   if (denemeMi(g)) return g.deneme;

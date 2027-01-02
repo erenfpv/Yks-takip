@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { hedefiYaz } from './adimlar';
 import { AyKarti, ayYaz } from './AyKarti';
+import type { BildirimDurumu } from './bildirim';
+import { BildirimKarti } from './Bildirimler';
 import { claudeEki } from './claudeEki';
 import { bugunTarihi } from './deneme';
 import type { Alan } from './dersler';
-import { GunReddi, SonrayaReddi } from './DonguRetleri';
+import { CihazReddi, GunReddi, SonrayaReddi } from './DonguRetleri';
 import type { useGezinme } from './gezinme';
 import { EkstraPenceresi, EmekPenceresi } from './GorevPencereleri';
 import { GunIsleri, GunKarti, TekrarOnerileri } from './GunIsleri';
 import {
   adimMi,
+  cihazMi,
   gunMu,
   ilerlemeMi,
   programMi,
@@ -96,6 +99,8 @@ interface Ozellik {
   gorevBaslat: ((g: Gorev) => void) | null;
   tekrar: TekrarDurumu;
   dongu: DonguDurumu;
+  bildirim: BildirimDurumu;
+  ayarlariAc: () => void;
   konular: Map<string, KarneKonusu>;
   durumlar: Map<string, KonuDurumu>;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
@@ -110,7 +115,7 @@ interface Ozellik {
 type Bilgi = { yer: 'ust' | 'program' | 'dugmeler'; yazi: string };
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, konular, durumlar, onaylar, reddedilen, cevrimici } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, bildirim, ayarlariAc, konular, durumlar, onaylar, reddedilen, cevrimici } = p;
   const { gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
@@ -296,6 +301,9 @@ export function Program(p: Ozellik) {
         {reddedilen.filter(sonrayaMi).map((r) => (
           <SonrayaReddi key={r.kayit.surum} uid={uid} r={r} />
         ))}
+        {reddedilen.filter(cihazMi).map((r) => (
+          <CihazReddi key={r.kayit.surum} uid={uid} r={r} />
+        ))}
         {onaylar.map((o) => (
           <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} tamamlandi={tamamlandi} />
         ))}
@@ -314,6 +322,7 @@ export function Program(p: Ozellik) {
           cevrimici={cevrimici}
           tekrar={tekrar}
         />
+        {dongu.acik && <BildirimKarti bildirim={bildirim} ayarlariAc={ayarlariAc} />}
 
         <div className={ayAcik ? 'program-izgarasi ay-acik' : 'program-izgarasi'}>
           <div className="sutun gun-alani">
@@ -364,7 +373,7 @@ export function Program(p: Ozellik) {
                   />
                 )
               )}
-              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar, Günü kapat ve Sonraya kapalı. {dongu.neden}</p>}
+              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar, Günü kapat, Sonraya ve bildirimler kapalı. {dongu.neden}</p>}
               {(bugunMu || !buHafta) && (
                 <button
                   disabled={kapali || !bugunMu || !icerik}

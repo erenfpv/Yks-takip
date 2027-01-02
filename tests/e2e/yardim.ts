@@ -37,9 +37,10 @@ export async function davetKodunuKur({ denemesiz = false, programsiz = false, ad
   }
   if (dongusuz) {
     // 5. parçadan önceki kural metni: bu kayıtların hiçbirine izin yok.
-    for (const yeni of ['match /analizler/', 'match /karne/', 'match /gunler/', 'match /sonraya/']) {
+    for (const yer of ['analizler', 'karne', 'gunler', 'sonraya', 'cihazlar', 'genel']) {
+      const yeni = `match /${yer}/`;
       if (!content.includes(yeni)) throw new Error(`Kural metninde ${yeni} yok`);
-      content = content.replace(yeni, `match /yok-${yeni.slice(7)}`);
+      content = content.replace(yeni, `match /yok-${yer}/`);
     }
   }
   const y = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-yks:securityRules', {
@@ -101,7 +102,7 @@ export const sekme = (p: Page, ad: 'Denemelerim' | 'Kronometre' | 'Haftalık Pro
 
 /** Köşedeki simgeden çıkış penceresine kadar gider ve "Çık"a basar. */
 export async function cik(p: Page) {
-  await p.getByRole('button', { name: 'Ayarlar' }).click();
+  await p.getByRole('button', { name: 'Ayarlar', exact: true }).click();
   await p.getByRole('button', { name: 'Hesaptan çık' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Çık' }).click();
 }
@@ -134,8 +135,7 @@ export async function kapatAc(p: Page, arada: () => Promise<void> = async () => 
   return yeni;
 }
 
-/** Sunucuya doğrudan bitmiş kayıtlar yazar. */
-export async function kayitlariEkle(eposta: string, kayitlar: { ders: string; basla: number; dk: number }[]) {
+async function uidBul(eposta: string): Promise<string> {
   const y = await fetch(
     'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=test',
     {
@@ -144,7 +144,26 @@ export async function kayitlariEkle(eposta: string, kayitlar: { ders: string; ba
       body: JSON.stringify({ email: eposta, password: PAROLA, returnSecureToken: true }),
     },
   );
-  const { localId } = (await y.json()) as { localId: string };
+  return ((await y.json()) as { localId: string }).localId;
+}
+
+/** Hesabın sunucudaki kayıtları. */
+export async function sunucudaki(eposta: string, yer: string): Promise<{ id: string; [alan: string]: unknown }[]> {
+  const y = await fetch(`${FS}/kullanicilar/${await uidBul(eposta)}/${yer}`, { headers: SAHIP });
+  const { documents = [] } = (await y.json()) as { documents?: { name: string; fields: Record<string, object> }[] };
+  return documents.map(({ name, fields }) => ({
+    ...Object.fromEntries(Object.entries(fields).map(([a, v]) => [a, Object.values(v)[0]])),
+    id: name.split('/').at(-1)!,
+  }));
+}
+export async function sunucudanSil(eposta: string, yer: string, id: string) {
+  const y = await fetch(`${FS}/kullanicilar/${await uidBul(eposta)}/${yer}/${id}`, { method: 'DELETE', headers: SAHIP });
+  if (!y.ok) throw new Error(await y.text());
+}
+
+/** Sunucuya doğrudan bitmiş kayıtlar yazar. */
+export async function kayitlariEkle(eposta: string, kayitlar: { ders: string; basla: number; dk: number }[]) {
+  const localId = await uidBul(eposta);
   await Promise.all(
     kayitlar.map(async (k, i) => {
       const s = await fetch(`${FS}/kullanicilar/${localId}/oturumlar?documentId=k${i}`, {

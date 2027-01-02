@@ -656,10 +656,14 @@ const bekleyen = {
   onceki: '',
 };
 
-it('kapanan gün ve "Sonraya": eklenir, değişir, iki adımda silinir; bayat değişiklik reddedilir', async () => {
+const CI_YOL = 'kullanicilar/ali/cihazlar/ornekKimlik_1';
+const cihaz = { aksam: true, gece: true, durum: 'tamam', surum: 'A', onceki: '' };
+
+it('kapanan gün, "Sonraya" ve cihaz: eklenir, değişir, iki adımda silinir; bayat değişiklik reddedilir', async () => {
   for (const [yol, kayit, degisen] of [
     [GU_YOL, gun, { kapandi: true }],
     [SO_YOL, bekleyen, { not: 'x' }],
+    [CI_YOL, cihaz, { aksam: false }],
   ] as const) {
     const belge = doc(db('ali'), yol);
     await assertSucceeds(setDoc(belge, kayit));
@@ -672,7 +676,7 @@ it('kapanan gün ve "Sonraya": eklenir, değişir, iki adımda silinir; bayat de
   }
 });
 
-it('biçimi bozuk gün ve "Sonraya" kaydı reddedilir', async () => {
+it('biçimi bozuk gün, "Sonraya" ve cihaz kaydı reddedilir', async () => {
   const gunler = [{ gun: '2027-01-05' }, { kapandi: 1 }, { soruKapandi: null }, { birakilan: {} }, { durum: 'x' }, { onceki: 'Z' }, { fazla: 1 }];
   for (const b of gunler) await assertFails(setDoc(doc(db('ali'), GU_YOL), { ...gun, ...b }));
   await assertFails(setDoc(doc(db('ali'), 'kullanicilar/ali/gunler/baska'), gun));
@@ -691,6 +695,9 @@ it('biçimi bozuk gün ve "Sonraya" kaydı reddedilir', async () => {
     { fazla: 1 },
   ];
   for (const b of isler) await assertFails(setDoc(doc(db('ali'), SO_YOL), { ...bekleyen, ...b }));
+  for (const b of [{ aksam: 1 }, { gece: null }, { durum: 'x' }, { surum: '' }, { onceki: 'Z' }, { eposta: 'x' }]) {
+    await assertFails(setDoc(doc(db('ali'), CI_YOL), { ...cihaz, ...b }));
+  }
 });
 
 it('5. parçanın kayıtlarını yalnızca sahibi görür ve değiştirir; üye olmayan yazamaz', async () => {
@@ -699,11 +706,13 @@ it('5. parçanın kayıtlarını yalnızca sahibi görür ve değiştirir; üye 
   await sunucuda(KA_YOL, konu);
   await sunucuda(GU_YOL, gun);
   await sunucuda(SO_YOL, bekleyen);
+  await sunucuda(CI_YOL, cihaz);
   for (const [yer, yol, kayit] of [
     ['analizler', AN_YOL, analiz],
     ['karne', KA_YOL, konu],
     ['gunler', GU_YOL, gun],
     ['sonraya', SO_YOL, bekleyen],
+    ['cihazlar', CI_YOL, cihaz],
   ] as const) {
     await assertSucceeds(getDocs(collection(db('ali'), `kullanicilar/ali/${yer}`)));
     for (const baskasi of [db('veli'), girissiz()]) {
@@ -715,4 +724,13 @@ it('5. parçanın kayıtlarını yalnızca sahibi görür ve değiştirir; üye 
     }
     await assertFails(setDoc(doc(db('yeni'), `kullanicilar/yeni/${yer}/d1`), kayit));
   }
+});
+
+it('bildirim anahtarını üyeler okur, uygulamadan kimse yazamaz', async () => {
+  await sunucuda('genel/bildirim', { anahtar: 'ornek' });
+  await assertSucceeds(getDoc(doc(db('ali'), 'genel/bildirim')));
+  for (const d of [db('yeni'), girissiz()]) await assertFails(getDoc(doc(d, 'genel/bildirim')));
+  await assertFails(setDoc(doc(db('ali'), 'genel/bildirim'), { anahtar: 'x' }));
+  await assertFails(deleteDoc(doc(db('ali'), 'genel/bildirim')));
+  await assertFails(getDoc(doc(db('ali'), 'genel/baska')));
 });

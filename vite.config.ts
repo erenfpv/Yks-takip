@@ -19,8 +19,11 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2}'],
+        globIgnores: ['bildirim-sw.js'],
         // Yeni sürüm beklemeden devreye girer; açık ekran yenilenmez, sonraki açılışta görünür.
         skipWaiting: true,
+        // Gelen bildirimi gösteren dosya; public/ içindedir.
+        importScripts: ['bildirim-sw.js'],
         clientsClaim: true,
       },
       manifest: {

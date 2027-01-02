@@ -191,6 +191,16 @@ service cloud.firestore {
         && i.onceki is string && i.onceki.size() <= 64;
     }
 
+    function cihazGecerli(id, c) {
+      return c.keys().hasOnly(['aksam', 'gece', 'durum', 'surum', 'onceki'])
+        && c.keys().hasAll(['aksam', 'gece', 'durum', 'surum', 'onceki'])
+        && id.size() <= 200
+        && c.aksam is bool && c.gece is bool
+        && c.durum in ['tamam', 'siliniyor']
+        && c.surum is string && c.surum.size() > 0 && c.surum.size() <= 64
+        && c.onceki is string && c.onceki.size() <= 64;
+    }
+
     // Silinmiş haftaya geç gelen işaret sessizce görünmez olmasın: reddedilir, kullanıcıya gösterilir.
     function haftasiVar(uid, i) {
       return i.durum == 'siliniyor'
@@ -209,6 +219,11 @@ service cloud.firestore {
     // yukarıdaki kural onu reddeder; böylece doğru kayıt silinemez.
     function silinebilir() {
       return resource == null || resource.data.durum == 'siliniyor';
+    }
+
+    // Bildirimlerin genel anahtarı. Yalnızca Firebase ekranından elle yazılır.
+    match /genel/bildirim {
+      allow get: if request.auth != null && uye(request.auth.uid);
     }
 
     match /kullanicilar/{uid} {
@@ -284,6 +299,17 @@ service cloud.firestore {
           && request.resource.data.onceki == '';
         allow update: if uye(uid)
           && sonrayaGecerli(request.resource.data)
+          && guncelDegisiklik();
+        allow delete: if uye(uid) && silinebilir();
+      }
+
+      match /cihazlar/{cihazId} {
+        allow read: if kendisi(uid);
+        allow create: if uye(uid)
+          && cihazGecerli(cihazId, request.resource.data)
+          && request.resource.data.onceki == '';
+        allow update: if uye(uid)
+          && cihazGecerli(cihazId, request.resource.data)
           && guncelDegisiklik();
         allow delete: if uye(uid) && silinebilir();
       }
