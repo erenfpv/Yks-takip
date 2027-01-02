@@ -1,0 +1,1 @@
+export{t as deleteInstallations,r as getInstallations}from"./index.esm-Dtoow9Gz.js";

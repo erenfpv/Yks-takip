@@ -42,7 +42,15 @@ async function sunucuyuTaklitEt(p: Page) {
         return true;
       },
     });
-    PushManager.prototype.getSubscription = async () => (acik ? abone() : null) as unknown as PushSubscription;
+    PushManager.prototype.getSubscription = async () => {
+      // Bir sonraki okuma ağır işler: araya başka dokunuş girebilsin.
+      if (localStorage.getItem('test:yavas') === '1') {
+        localStorage.setItem('test:yavas', 'suruyor');
+        await new Promise((r) => setTimeout(r, 1500));
+        localStorage.setItem('test:yavas', 'bitti');
+      }
+      return (acik ? abone() : null) as unknown as PushSubscription;
+    };
     PushManager.prototype.subscribe = async () => {
       acik = true;
       localStorage.setItem('test:abone', '1');
@@ -95,6 +103,28 @@ test('bildirim: kart bir kez çıkar, açınca örnek gösterilir, seçim saklan
   await expect(satir(page, 'Örnek test')).toBeVisible();
   await ayarlariAc(page);
   await expect(bildirimler(page).getByRole('button', { name: 'Bildirimleri aç' })).toBeEnabled();
+  await expect(page.locator('.uyari')).toHaveCount(0);
+});
+
+test('açılışta kayıt tazelenirken kapatılan bildirim kapalı kalır', async ({ page, context }) => {
+  await context.grantPermissions(['notifications']);
+  const kayitli = await sunucuyuTaklitEt(page);
+  await programliAc(page);
+  await ayarlariAc(page);
+  await bildirimler(page).getByRole('button', { name: 'Bildirimleri aç' }).click();
+  await expect(bildirimler(page).getByRole('checkbox', { name: '17.30' })).toBeChecked();
+  await esitlendi(page);
+  const yavas = () => page.evaluate(() => localStorage.getItem('test:yavas'));
+  await page.evaluate(() => localStorage.setItem('test:yavas', '1'));
+  await page.reload();
+  await expect.poll(yavas).toBe('suruyor');
+  await ayarlariAc(page);
+  await bildirimler(page).getByRole('button', { name: 'Bu cihazda kapat' }).click();
+  await expect.poll(yavas).toBe('bitti');
+  // Tazeleme sürseydi cihaz bu arada yeniden kaydolurdu.
+  await page.waitForTimeout(1000);
+  await expect(bildirimler(page).getByRole('button', { name: 'Bildirimleri aç' })).toBeEnabled();
+  expect(kayitli).toHaveLength(1);
   await expect(page.locator('.uyari')).toHaveCount(0);
 });
 

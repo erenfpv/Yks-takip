@@ -138,13 +138,25 @@ export function useBildirim(uid: string, dongu: DonguDurumu): BildirimDurumu {
     depoYaz(KART, 'kapandi');
     setKart(false);
   };
-  /** Yeni kimlikle açar; önceki kaydı kaldırır. */
-  const bastanKaydol = async (anahtar: string, { aksam, gece }: Secim) => {
+  // Kaydolmak saniyeler sürebilir. Bu arada "aç" ya da "kapat" denirse süren iş bırakılır, seçim değişirse
+  // bittiği andaki seçim yazılır.
+  const sonIs = useRef(0);
+  const guncel = useRef({ yerel, cihaz });
+  useEffect(() => {
+    guncel.current = { yerel, cihaz };
+  });
+  /** Yeni kimlikle açar; önceki kaydı kaldırır. `ilk`: ilk kez açılıyorsa seçim. */
+  const bastanKaydol = async (no: number, anahtar: string, ilk?: Secim) => {
+    if (no !== sonIs.current) return;
     await sifirla();
     const id = await kaydol(anahtar);
+    const { yerel: y, cihaz: c } = guncel.current;
+    const secim = ilk ?? c ?? y;
+    if (no !== sonIs.current || !secim) return;
+    const { aksam, gece } = secim;
     yereleYaz({ id, anahtar, aksam, gece });
     void kayitYaz(uid, 'cihazlar', null, { id, aksam, gece });
-    if (cihaz) void kayitSil(uid, 'cihazlar', cihaz);
+    if (c) void kayitSil(uid, 'cihazlar', c);
   };
 
   // Açılışta bir kez: kimlik değiştiyse, abonelik düştüyse ya da gönderen program kaydı geçersiz bulup
@@ -154,11 +166,12 @@ export function useBildirim(uid: string, dongu: DonguDurumu): BildirimDurumu {
   useEffect(() => {
     if (!tazelenir || tazelendi.current) return;
     tazelendi.current = true;
+    const no = ++sonIs.current;
     const tazele = async () => {
       const anahtar = await anahtariOku();
       const abone = await (await calisan()).pushManager.getSubscription();
       if (cihaz && abone && anahtar === yerel.anahtar && (await kaydol(anahtar)) === cihaz.id) return;
-      await bastanKaydol(anahtar, cihaz ?? yerel);
+      await bastanKaydol(no, anahtar);
     };
     void tazele().catch((e: unknown) => console.error(e));
   });
@@ -179,13 +192,14 @@ export function useBildirim(uid: string, dongu: DonguDurumu): BildirimDurumu {
     ac() {
       setHata(false);
       setSurer(true);
+      const no = ++sonIs.current;
       const acilis = async () => {
         // Telefon, izni yalnızca dokunuşun hemen ardından sordurur: önünde başka bekleme olmaz.
         if ((await Notification.requestPermission()) !== 'granted') return;
         void ornekGoster().catch((e: unknown) => console.error(e));
         // Yeni kayıt zaten tazedir; aynı anda ikinci bir kayıt açılmasın.
         tazelendi.current = true;
-        await sureyle(anahtariOku().then((a) => bastanKaydol(a, { aksam: true, gece: true })));
+        await sureyle(anahtariOku().then((a) => bastanKaydol(no, a, { aksam: true, gece: true })));
         kartiKapat();
       };
       void acilis()
@@ -203,6 +217,7 @@ export function useBildirim(uid: string, dongu: DonguDurumu): BildirimDurumu {
     },
     async kapat() {
       if (!yerel) return;
+      sonIs.current++;
       setSurer(true);
       yereleYaz(null);
       if (cihaz) void kayitSil(uid, 'cihazlar', cihaz);
