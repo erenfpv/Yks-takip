@@ -56,6 +56,7 @@ test('renk: ilk açılışta Ahududu; değişince kronometre durmaz, yarım yaz�
   await page.unroute(/\/assets\/.*\.js/);
   await page.context().unroute(/\/assets\/.*\.js/);
   await page.reload();
+  await sekme(page, 'Kronometre');
   await expect(page.getByRole('timer')).toBeVisible();
   expect(await renk(page)).toEqual(CAM);
 
@@ -99,6 +100,7 @@ test('yazı tipi siteyle gelir, internetsiz de çalışır', async ({ page }) =>
   await cevrimdisiHazir(page);
   await page.context().setOffline(true);
   await page.reload();
+  await sekme(page, 'Kronometre');
   await expect(page.getByRole('heading', { name: 'Ne çalışacaksın?' })).toBeVisible();
   expect(await yuklu()).toEqual([true, true]);
   expect(disari).toEqual([]);

@@ -7,6 +7,8 @@ import { dersRengi } from './ortakDers';
 import { TUR_ADI, dkYaz, gorevBagi, gunYaz, haftaninGunu, type Gorev } from './program';
 import { gorevIsaretle } from './programlar';
 import { UcNokta } from './Simge';
+import { TekrarSatiri, type TekrarDurumu } from './Tekrar';
+import { tekrarIsiMi } from './tekrar';
 import { sayacYaz, type Oturum } from './sure';
 
 export const kisaGun = (gun: string) =>
@@ -73,6 +75,7 @@ export function GunIsleri({
   bugunMu,
   tasinamaz,
   gorevler,
+  tekrar,
   calisanlar,
   baslat,
   tamamlandi,
@@ -84,19 +87,21 @@ export function GunIsleri({
   /** Yarının haftası yok. */
   tasinamaz: boolean;
   gorevler: Gorev[];
+  tekrar: TekrarDurumu;
   calisanlar: Oturum[] | null;
   /** null: şu an başlatılamaz. */
   baslat: ((g: Gorev) => void) | null;
   tamamlandi: (o: Oturum) => void;
   duzelt: (g: Gorev) => void;
 }) {
-  if (gorevler.length === 0) {
-    return <p className="soluk">{bugunMu ? 'Bugüne görev yazılmamış.' : 'Bu güne görev yazılmamış.'}</p>;
-  }
-  const evde = gorevler.filter((g) => g.yer !== 'okul');
+  const oneriler = bugunMu ? tekrar.oneriler : [];
+  // Başlatılan tekrar, sonucu yazılana kadar "Tekrar" başlığında durur; eski günlerde "Ekstra"dadır.
+  const acikTekrarlar = bugunMu ? gorevler.filter(tekrar.acikMi) : [];
+  const evde = gorevler.filter((g) => g.yer !== 'okul' && !acikTekrarlar.includes(g));
   const gruplar = [
     { ad: null, liste: evde.filter((g) => g.tur === 'hedef') },
     { ad: 'Okulda', liste: gorevler.filter((g) => g.yer === 'okul') },
+    { ad: 'Tekrar', liste: [...(bugunMu ? tekrar.oburHaftada : []), ...acikTekrarlar] },
     { ad: 'Ekstra', liste: evde.filter((g) => g.tur === 'ekstra') },
     { ad: 'Yetişirse', liste: evde.filter((g) => g.tur === 'yetisirse') },
   ];
@@ -104,6 +109,9 @@ export function GunIsleri({
 
   return (
     <>
+      {gorevler.length === 0 && (
+        <p className="soluk">{bugunMu ? 'Bugüne görev yazılmamış.' : 'Bu güne görev yazılmamış.'}</p>
+      )}
       {bugunMu && baska && (
         <p className="soluk" role="status">
           Kronometre çalışıyor: {dersAdi(baska.dersId)}. Görev başlatmak için önce onu durdur.
@@ -111,14 +119,22 @@ export function GunIsleri({
       )}
       {gruplar.map(
         ({ ad, liste }) =>
-          liste.length > 0 && (
+          (liste.length > 0 || (ad === 'Tekrar' && oneriler.length > 0)) && (
             <div key={ad ?? 'hedef'} className="gorev-grubu" role="group" aria-label={ad ?? 'Hedefler'}>
               {ad && <h3>{ad}</h3>}
               <ul className="gorevler">
                 {liste.map((g) => {
                   const calisan = calisanlar?.find((o) => o.gorev === gorevBagi(g));
                   return (
-                    <GorevSatiri key={g.id} uid={uid} gorev={g} kapali={kapali} bugunMu={bugunMu} duzelt={duzelt}>
+                    <GorevSatiri
+                      key={g.id}
+                      uid={uid}
+                      gorev={g}
+                      kapali={kapali}
+                      tasinir={bugunMu && !g.yapildi && !tekrarIsiMi(g)}
+                      tekrar={tekrar}
+                      duzelt={duzelt}
+                    >
                       {calisan ? (
                         <CalisanGorev uid={uid} oturum={calisan} tamamlandi={tamamlandi} />
                       ) : (
@@ -138,6 +154,7 @@ export function GunIsleri({
                     </GorevSatiri>
                   );
                 })}
+                {ad === 'Tekrar' && <TekrarOnerileri tekrar={tekrar} />}
               </ul>
             </div>
           ),
@@ -147,6 +164,18 @@ export function GunIsleri({
       )}
     </>
   );
+}
+
+/** Bugün önerilen tekrarlar. */
+export function TekrarOnerileri({ tekrar }: { tekrar: TekrarDurumu }) {
+  return tekrar.oneriler.map((t) => (
+    <TekrarSatiri
+      key={t.konular.map((k) => k.id).join()}
+      tekrar={t}
+      baslat={tekrar.baslat && (() => tekrar.baslat!(t))}
+      bitir={() => tekrar.bitir(t, null)}
+    />
+  ));
 }
 
 function CalisanGorev({ uid, oturum, tamamlandi }: { uid: string; oturum: Oturum; tamamlandi: (o: Oturum) => void }) {
@@ -165,14 +194,17 @@ function GorevSatiri({
   uid,
   gorev: g,
   kapali,
-  bugunMu,
+  tasinir,
+  tekrar,
   duzelt,
   children,
 }: {
   uid: string;
   gorev: Gorev;
   kapali: boolean;
-  bugunMu: boolean;
+  /** Üç noktanın penceresinde "Yarına taşı" var. */
+  tasinir: boolean;
+  tekrar: TekrarDurumu;
   duzelt: (g: Gorev) => void;
   children?: ReactNode;
 }) {
@@ -192,7 +224,12 @@ function GorevSatiri({
           aria-label={g.ad}
           checked={g.yapildi}
           disabled={kapali || isaretleniyor}
-          onChange={() => isaretle(() => gorevIsaretle(uid, g, !g.yapildi))}
+          onChange={() => {
+            // Tekrar, sonucu sorularak biter.
+            const t = tekrar.acikMi(g);
+            if (t) tekrar.bitir(t, g);
+            else isaretle(() => gorevIsaretle(uid, g, !g.yapildi));
+          }}
         />
       </label>
       <div className="gorev-govde">
@@ -212,7 +249,7 @@ function GorevSatiri({
       </div>
       <button
         className="uc-nokta"
-        aria-label={bugunMu && !g.yapildi ? `${g.ad}: Düzelt ya da yarına taşı` : `${g.ad}: Düzelt`}
+        aria-label={tasinir ? `${g.ad}: Düzelt ya da yarına taşı` : `${g.ad}: Düzelt`}
         disabled={kapali}
         onClick={() => duzelt(g)}
       >

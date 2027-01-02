@@ -7,7 +7,6 @@ import {
   emekGunu,
   emekVar,
   gorevleriKur,
-  gununEmegi,
   gununHaftasi,
   haftaSonucu,
   haftaYaz,
@@ -20,6 +19,7 @@ import {
 } from '../../src/program';
 import { degisiklikHesapla } from '../../src/programDegisikligi';
 import { ORNEK_YAZI, TARIF, dakikaOku, programYaz, yaziyiCoz } from '../../src/programYazisi';
+import { haftaSkoru } from '../../src/skor';
 import type { Oturum } from '../../src/sure';
 import { coz, damgala, ilerleme, kimlikUret, kur, oturum } from './yardim';
 
@@ -240,8 +240,7 @@ describe('emek', () => {
     const tasinmis = { ...h, gorevler: { ...h.gorevler, [id]: { ...h.gorevler[id]!, gun: '2027-01-03' } } };
     const liste = gorevleriKur(tasinmis, [], oturumlar);
     expect(bul(liste, 'Örnek test')).toMatchObject({ gun: '2027-01-03', gercek: 130 });
-    expect(gununEmegi(liste, '2027-01-02').dk).toBe(130);
-    expect(gununEmegi(liste, '2027-01-03').dk).toBe(0);
+    expect(bul(liste, 'Örnek test').gunluk).toEqual({ '2027-01-02': { dk: 130, soru: 0 } });
     expect(elleDuzelt(bul(liste, 'Örnek test'), 150, 0, '2027-01-03')).toEqual({ '2027-01-03': { dk: 20, soru: 0 } });
     expect(elleDuzelt(bul(liste, 'Örnek test'), 100, 0, '2027-01-03')).toEqual({ '2027-01-02': { dk: -30, soru: 0 } });
     // Salı eklenen 20 dakika 15'e indirilirse Salı'dan düşer, önceki günün emeğine dokunulmaz.
@@ -275,15 +274,25 @@ describe('emek', () => {
 
   it('sonuç yazısı', () => {
     const l = gorevleriKur(h, [ilerleme(h, 'Örnek test', { yapildi: true })], [oturum(bag, '2027-01-02', 50, { soru: 20 })]);
-    const s = haftaSonucu(h, l, konulariKur(h, []));
+    const sonuc = (gorevler: Gorev[], bagsiz: Oturum[] = []) =>
+      haftaSonucu(h, gorevler, konulariKur(h, []), haftaSkoru({ hafta: h, gorevler, bagsiz, obur: [] }, '2027-01-20'));
+    const s = sonuc(l);
     expect(s).toContain('HAFTA SONUCU: 02.01.2027 - 09.01.2027');
     expect(s).toContain('Yapıldı: TYT Matematik | Örnek test | Hedef, Ev | çalışılan 50 dk / tahmini 45 dk | çözülen 20 / hedef 25 soru');
     expect(s).toContain('Gün toplamı: 1 / 3 görev, çalışılan 50 dk, çözülen 20 soru');
     expect(s).toContain('Bitmedi: Örnek konu bitecek');
     expect(s).toContain('Görev: 1 / 4');
     // Programda olmayan günde çalışılan da görünür; günlerin toplamı haftanınkini tutar.
-    const carsamba = haftaSonucu(h, gorevleriKur(h, [], [oturum(bag, '2027-01-06', 30)]), []);
+    const carsamba = sonuc(gorevleriKur(h, [], [oturum(bag, '2027-01-06', 30)]));
     expect(carsamba).toContain('GÜN: 06.01.2027 Çarşamba\nGün toplamı: 0 / 0 görev, çalışılan 30 dk, çözülen 0 soru');
+    // Toplam skor tablosundakiyle aynıdır; görevlerin dakikasında görünmeyen kısmı açıklanır.
+    const isaretli = gorevleriKur(h, [ilerleme(h, 'Örnek test', { yapildi: true })], []);
+    const { gorev: _, ...serbest } = oturum('', '2027-01-02', 20, { dersId: 'tyt-fizik' });
+    const karisik = sonuc(isaretli, [serbest]);
+    expect(karisik).toContain(
+      'çalışılan 1 sa 5 dk (45 dk işaretlenen işlerin tahmini süresi, 20 dk göreve bağlı olmayan çalışma), çözülen 0 soru',
+    );
+    expect(karisik).toContain('Süre: çalışılan 1 sa 5 dk (');
   });
 
   it('ders adı kronometre dersine yalnızca tek karşılığı varsa çevrilir', () => {

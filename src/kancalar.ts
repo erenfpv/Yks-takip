@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { Adim } from './adim';
 import { adimlariDinle, hedefiDinle } from './adimlar';
-import { dinle, oku, type Girdi } from './gunluk';
+import { dinle, oku, type Girdi, type KayitYeri, type Kayitlar } from './gunluk';
 import type { Deneme } from './deneme';
 import { denemeleriDinle } from './denemeler';
 import {
@@ -11,6 +11,7 @@ import {
   sonlariDinle,
   type Dinleme,
 } from './oturumlar';
+import { kayitlariDinle } from './kayitlar';
 import {
   bagHaftasi,
   gorevBagi,
@@ -24,7 +25,7 @@ import {
   type Konu,
 } from './program';
 import { haftalariDinle, ilerlemeleriDinle } from './programlar';
-import { HEDEF_YUZDE, bagsizKayitlar } from './skor';
+import { HEDEF_YUZDE, bagsizKayitlar, type HaftaKaynagi } from './skor';
 import type { Oturum } from './sure';
 import { kalanlariDenetle } from './yazma';
 
@@ -230,6 +231,78 @@ export function useYolHaritasi(uid: string): YolDurumu {
   };
 }
 
+const DONGU_YERLERI = ['analizler', 'karne', 'gunler', 'sonraya', 'cihazlar'] as const satisfies KayitYeri[];
+type DonguListeleri = { [Y in (typeof DONGU_YERLERI)[number]]: Kayitlar[Y][] };
+
+/** Kaçan sorular, karne, kapanan günler, "Sonraya" ve bildirimi açık cihazlar. Yeni kural metni yayınlanmamışsa yalnız bunlar kapanır. */
+export interface DonguDurumu extends DonguListeleri {
+  /** Kayıtlar okundu, değiştirilebilir. */
+  acik: boolean;
+  /** Kapalıysa nedeni; daha okunuyorsa null. */
+  neden: string | null;
+  onbellekten: boolean;
+  hata: boolean;
+  yenidenDene: () => void;
+}
+
+const BOS_DONGU: DonguListeleri = { analizler: [], karne: [], gunler: [], sonraya: [], cihazlar: [] };
+
+/**
+ * Cihaz bu kayıtları sunucudan bir kez okumadan değişiklik yapılamaz: kural metni eskiyse internetsizken
+ * yazılanlar reddedilirdi.
+ */
+export function useDongu(uid: string): DonguDurumu {
+  const [listeler, setListeler] = useState<Partial<DonguListeleri>>({});
+  const [taze, setTaze] = useState<Partial<Record<KayitYeri, boolean>>>({});
+  const [hata, setHata] = useState(false);
+  const [hazir, setHazir] = useState(() => hazirOku(donguAnahtari(uid)));
+  const [deneme, setDeneme] = useState(0);
+
+  useEffect(() => {
+    const birak = DONGU_YERLERI.map((yer) =>
+      kayitlariDinle(
+        uid,
+        yer,
+        (liste, onbellekten) => {
+          setListeler((l) => ({ ...l, [yer]: liste }));
+          setTaze((t) => ({ ...t, [yer]: !onbellekten }));
+        },
+        (e) => {
+          console.error(e);
+          setHata(true);
+        },
+      ),
+    );
+    return () => birak.forEach((b) => b());
+  }, [uid, deneme]);
+
+  const hepsiTaze = DONGU_YERLERI.every((y) => taze[y]);
+  useEffect(() => {
+    if (!hepsiTaze) return;
+    setHazir(true);
+    hazirYaz(donguAnahtari(uid));
+  }, [uid, hepsiTaze]);
+
+  const okundu = DONGU_YERLERI.every((y) => listeler[y]);
+  return {
+    ...BOS_DONGU,
+    ...listeler,
+    acik: !hata && hazir && okundu,
+    neden: hata
+      ? "Uygulamanın yeni kural metni Firebase'e henüz yapıştırılmamış olabilir."
+      : hazir || !okundu
+        ? null
+        : 'Bu cihazda ilk kez açmak için internet gerekiyor.',
+    onbellekten: !hepsiTaze,
+    hata,
+    yenidenDene() {
+      setHata(false);
+      setTaze({});
+      setDeneme((n) => n + 1);
+    },
+  };
+}
+
 interface HaftaIcerigi {
   ilerlemeler: Ilerleme[] | null;
   /** Haftanın görevlerine bağlı kayıtlar. */
@@ -240,12 +313,9 @@ interface HaftaIcerigi {
 }
 
 /** Bir haftanın görevleri ve emeği. */
-export interface HaftaninHali {
-  gorevler: Gorev[];
+export interface HaftaninHali extends HaftaKaynagi {
   konular: Konu[];
   kayitlar: Ilerleme[];
-  /** Hiçbir göreve yazılmayan kronometre kayıtları. */
-  bagsiz: Oturum[];
   onbellekten: boolean;
 }
 
@@ -267,13 +337,22 @@ export interface ProgramDurumu {
   bagliEmek: (bag: string) => Emek | null;
 }
 
-const hazirAnahtari = (uid: string) => `yks-takip:program-hazir:${uid}`;
+const programAnahtari = (uid: string) => `yks-takip:program-hazir:${uid}`;
+const donguAnahtari = (uid: string) => `yks-takip:dongu-hazir:${uid}`;
 
-function hazirOku(uid: string): boolean {
+function hazirOku(anahtar: string): boolean {
   try {
-    return localStorage.getItem(hazirAnahtari(uid)) === '1';
+    return localStorage.getItem(anahtar) === '1';
   } catch {
     return false;
+  }
+}
+
+function hazirYaz(anahtar: string): void {
+  try {
+    localStorage.setItem(anahtar, '1');
+  } catch {
+    // Depolama kapalıysa bilgi bu açılış boyunca geçerlidir.
   }
 }
 
@@ -290,7 +369,7 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
   const [icerikler, setIcerikler] = useState<Record<string, HaftaIcerigi>>({});
   const [istenen, setIstenen] = useState<string[]>([]);
   const [hata, setHata] = useState(false);
-  const [hazir, setHazir] = useState(() => hazirOku(uid));
+  const [hazir, setHazir] = useState(() => hazirOku(programAnahtari(uid)));
   const [deneme, setDeneme] = useState(0);
   const dinlenen = useRef(new Map<string, () => void>());
 
@@ -308,11 +387,7 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
           setHata(false);
           if (onbellekten) return;
           setHazir(true);
-          try {
-            localStorage.setItem(hazirAnahtari(uid), '1');
-          } catch {
-            // Depolama kapalıysa bilgi bu açılış boyunca geçerlidir.
-          }
+          hazirYaz(programAnahtari(uid));
         },
         hatali,
       ),
@@ -385,10 +460,11 @@ export function useProgram(uid: string, bugun: string, ek: string[]): ProgramDur
       const i = icerikler[h.id];
       if (!i?.ilerlemeler || !i.oturumlar || !i.gunlerdeki) continue;
       m.set(h.id, {
+        hafta: h,
         gorevler: gorevleriKur(h, i.ilerlemeler, i.oturumlar),
         konular: konulariKur(h, i.ilerlemeler),
         kayitlar: i.ilerlemeler,
-        bagsiz: bagsizKayitlar(h, plan!.haftalar, i.gunlerdeki),
+        ...bagsizKayitlar(h, plan!.haftalar, i.gunlerdeki),
         onbellekten: i.onbellekten,
       });
     }

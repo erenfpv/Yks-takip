@@ -5,7 +5,7 @@ import { gunNo, kisaGun } from './GunIsleri';
 import { useEksikOlabilir, type ProgramDurumu } from './kancalar';
 import { Pencere } from './Pencere';
 import { dkYaz, gunYaz, haftaYaz, type Hafta } from './program';
-import { EN_COK_HEDEF, gorevYuzdesi, haftaSkoru, saatYuzdesi, type Skor } from './skor';
+import { EN_COK_HEDEF, gorevYuzdesi, haftaSkoru, saatYuzdesi, type HaftaSkoru, type Skor } from './skor';
 
 /** Bunu aşan gün grafikte kesilir; yoksa öbür günlerin sütunları görünmez olurdu. */
 const YUZDE_TAVANI = 200;
@@ -15,9 +15,6 @@ const yuzdeYaz = (n: number) => `%${Math.round(n)}`;
 const yaz = (yuzde: number | null) => (yuzde === null ? '—' : yuzdeYaz(yuzde));
 /** Satır yalnızca saat ile dakikanın arasından bölünür. */
 const sure = (dk: number) => dkYaz(dk).replace(/(\d+) (sa|dk)/g, '$1\u00a0$2');
-
-/** Bir haftanın gün gün sayıları ve toplamı. */
-export type HaftaSkoru = ReturnType<typeof haftaSkoru>;
 
 export function HaftaGrafigi({
   skor: { gunler, hafta },
@@ -119,6 +116,12 @@ export function SkorTablosu({ skor: { gunler, hafta }, suruyor }: { skor: HaftaS
           "Hafta" satırı bütün haftanın planına göredir; Haftalık Program'daki yüzde yalnızca bugüne kadarki plana bakar.
         </p>
       )}
+      {hafta.isaretten > 0 && (
+        <p className="soluk">
+          İşaretten gelen süre: {dkYaz(hafta.isaretten)}. Kronometre tutmadan işaretlediğin işlerin tahmini dakikasıdır,
+          çalışılan saate girer.
+        </p>
+      )}
       {hafta.bagsiz > 0 && (
         <p className="soluk">
           Göreve bağlı olmayan çalışma: {dkYaz(hafta.bagsiz)}. Çalışılan saate girer, hiçbir görevin dakikasına yazılmaz.
@@ -208,7 +211,7 @@ export function HaftalariKarsilastir({
   const haller = gosterilen.map((h) => ({ h, i: icerik(h) }));
   const acildi = haller.every(({ i }) => i);
   const eksik = useEksikOlabilir(acildi && haller.some(({ i }) => i!.onbellekten), cevrimici);
-  const skorlar = haller.flatMap(({ h, i }) => (i ? [{ h, s: haftaSkoru(h, i.gorevler, i.bagsiz, bugun).hafta }] : []));
+  const skorlar = haller.flatMap(({ h, i }) => (i ? [{ h, s: haftaSkoru(i, bugun).hafta }] : []));
   const gruplar = (deger: (s: Skor) => number | null): SutunGrubu[] =>
     skorlar.map(({ h, s }) => ({
       id: h.id,

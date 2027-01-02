@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Analiz } from './analiz';
 import {
   girilenler,
   net,
@@ -16,18 +17,25 @@ import {
 import type { Alan } from './dersler';
 import { DenemeSilme } from './DenemeSilme';
 import { CubukGrafik, SonucGrafigi } from './Grafik';
+import { KacanSorular } from './KacanSorular';
+import type { DonguDurumu } from './kancalar';
+import type { KarneKonusu } from './karne';
+import { tuttuMu } from './tekrar';
 
 interface Ozellik {
+  uid: string;
   alan: Alan;
   /** null: açıkken başka bir cihazdan silindi. */
   deneme: Deneme | null;
   kapali: boolean;
+  dongu: DonguDurumu;
+  konular: Map<string, KarneKonusu>;
   duzelt: (d: Deneme) => void;
-  sil: (d: Deneme) => void;
+  sil: (d: Deneme, analizler: Analiz[]) => void;
 }
 
-export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik) {
-  const [silinecek, setSilinecek] = useState<Deneme | null>(null);
+export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, duzelt, sil }: Ozellik) {
+  const [silinecek, setSilinecek] = useState<{ deneme: Deneme; analizler: Analiz[] } | null>(null);
   if (!d) return <p className="soluk">Bu deneme silinmiş.</p>;
 
   const dersler = sinavDersleri(sinavi(d.tur), alan);
@@ -46,7 +54,7 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
           <span className="buyuk">{toplam === null ? '–' : netYaz(toplam)}</span> toplam net
         </p>
         {/* Üstte durur: grafiklerin ya da uzun bir notun altında kalınca telefonda görünmüyordu. */}
-        <button className="tehlike" disabled={kapali} onClick={() => setSilinecek(d)}>
+        <button className="tehlike" disabled={kapali} onClick={() => setSilinecek({ deneme: d, analizler: dongu.analizler })}>
           Sil
         </button>
         {d.not && <p className="deneme-notu">{d.not}</p>}
@@ -103,6 +111,13 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
         </table>
       </section>
 
+      <section className="kutu" aria-label="Tuttu mu?">
+        <h2>Tuttu mu?</h2>
+        <p>{dongu.neden ?? tuttuMu(konular.values(), d, dongu.analizler.find((a) => a.id === d.id) ?? null)}</p>
+      </section>
+
+      <KacanSorular key={d.id} uid={uid} alan={alan} deneme={d} dongu={dongu} konular={konular} />
+
       <div className="yanyana">
         <button disabled={kapali} onClick={() => duzelt(d)}>
           Düzelt
@@ -112,10 +127,11 @@ export function DenemeSayfasi({ alan, deneme: d, kapali, duzelt, sil }: Ozellik)
       {silinecek && (
         <DenemeSilme
           alan={alan}
-          denemeler={[silinecek]}
+          denemeler={[silinecek.deneme]}
+          analizler={silinecek.analizler}
           sil={() => {
             setSilinecek(null);
-            sil(silinecek);
+            sil(silinecek.deneme, silinecek.analizler);
           }}
           vazgec={() => setSilinecek(null)}
         />

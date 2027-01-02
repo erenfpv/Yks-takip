@@ -11,15 +11,16 @@ import {
   haftaCizgileri,
   haftaTablosu,
   type Tablo,
-  type TabloHaftasi,
 } from '../../src/tablo';
+import type { HaftaKaynagi } from '../../src/skor';
 import type { Oturum } from '../../src/sure';
 import { ilerleme, kur, oturum } from './yardim';
 
-const kaynak = (hafta: Hafta, ilerlemeler: Ilerleme[] = [], bagli: Oturum[] = [], bagsiz: Oturum[] = []): TabloHaftasi => ({
+const kaynak = (hafta: Hafta, ilerlemeler: Ilerleme[] = [], bagli: Oturum[] = [], bagsiz: Oturum[] = []): HaftaKaynagi => ({
   hafta,
   gorevler: gorevleriKur(hafta, ilerlemeler, bagli),
   bagsiz,
+  obur: [],
 });
 const yap = (h: Hafta, ...adlar: string[]) => adlar.map((ad) => ilerleme(h, ad, { yapildi: true }));
 const ISARET = { bitti: '#', bitmedi: 'o', bekliyor: '?', yok: '.' };

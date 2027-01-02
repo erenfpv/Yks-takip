@@ -3,7 +3,18 @@ import { bugunTarihi } from './deneme';
 import { bolumler, dersAdi, type Alan } from './dersler';
 import { soruYaz } from './oturumlar';
 import { Pencere } from './Pencere';
-import { DAKIKA_SINIRI, GOREV_ADI_SINIRI, SORU_SINIRI, elleDuzelt, emekGunu, gunYaz, type Gorev } from './program';
+import {
+  DAKIKA_SINIRI,
+  GOREV_ADI_SINIRI,
+  SORU_SINIRI,
+  elleDuzelt,
+  emekGunu,
+  gorevAdi,
+  gunYaz,
+  isaretSuresi,
+  sifirlandi,
+  type Gorev,
+} from './program';
 import { ekstraEkle, emegiDuzelt } from './programlar';
 import { sureYaz, type Oturum } from './sure';
 
@@ -75,12 +86,14 @@ export function EmekPenceresi({
   baslat: (() => void) | null;
   kapat: () => void;
 }) {
-  const [acilis] = useState({ dk: g.gercek, soru: g.cozulen });
-  const [dk, setDk] = useState(String(g.gercek));
+  // Süresi işaretten gelen işte kutu boş durur: boş bırakmak tahmini dakikayı, 0 yazmak hiç çalışılmadığını söyler.
+  const isaretten = isaretSuresi(g);
+  const [acilis] = useState({ dk: g.gercek, yazi: isaretten > 0 ? '' : String(g.gercek), soru: g.cozulen });
+  const [dk, setDk] = useState(acilis.yazi);
   const [soru, setSoru] = useState(String(g.cozulen));
   const gun = emekGunu(g, bugunTarihi());
   const [hata, setHata] = useState<string | null>(null);
-  const kirli = dk !== String(acilis.dk) || soru !== String(acilis.soru);
+  const kirli = dk !== acilis.yazi || soru !== String(acilis.soru);
   const yap = (is: () => void) => () => {
     is();
     kapat();
@@ -96,8 +109,9 @@ export function EmekPenceresi({
           const yeniDk = Math.max(0, g.gercek + Number(dk) - acilis.dk);
           const yeniSoru = Math.max(0, g.cozulen + Number(soru) - acilis.soru);
           if (yeniSoru > SORU_SINIRI) return setHata(`Soru en çok ${SORU_SINIRI} olabilir.`);
-          if (yeniDk !== g.gercek || yeniSoru !== g.cozulen) {
-            emegiDuzelt(uid, g, elleDuzelt(g, yeniDk, yeniSoru, gun), yeniDk, yeniSoru);
+          const sifir = yeniDk === 0 && (dk === acilis.yazi ? sifirlandi(g) : dk !== '');
+          if (yeniDk !== g.gercek || yeniSoru !== g.cozulen || sifir !== sifirlandi(g)) {
+            emegiDuzelt(uid, g, elleDuzelt(g, yeniDk, yeniSoru, gun, sifir), yeniDk, yeniSoru);
           }
           kapat();
         }}
@@ -118,6 +132,7 @@ export function EmekPenceresi({
           </label>
         </div>
         <p className="soluk">
+          {isaretten > 0 && `Dakikayı boş bırakırsan, işaretlediğin için tahmini ${isaretten} dk sayılır. `}
           Toplamı yaz. Eklediğin {gunYaz(gun)} gününe yazılır. Kronometreyle yeniden çalışırsan bunun üstüne eklenir.
         </p>
         {hata && (
@@ -173,8 +188,7 @@ export function EkstraPenceresi({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          // "|" program yazısında sütun ayırır; adın içinde kalırsa yazı bozulur.
-          const temizAd = ad.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+          const temizAd = gorevAdi(ad);
           const dk = tahmini === '' ? null : Number(tahmini);
           const h: string[] = [];
           if (!temizAd) h.push('İşin adını yaz.');

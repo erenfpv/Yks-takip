@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import type { BildirimDurumu } from './bildirim';
+import { Bildirimler } from './Bildirimler';
 import { Cikis } from './Cikis';
 import { ALANLAR, type Alan } from './dersler';
 import type { Sekme } from './gezinme';
+import type { DonguDurumu } from './kancalar';
 import { Pencere } from './Pencere';
 import { RENKLER, renkSec, useRenk, type Renk } from './renk';
 import { Tik } from './Simge';
@@ -10,13 +13,15 @@ interface Ozellik {
   eposta: string;
   alan: Alan;
   yarimlar: Sekme[];
+  bildirim: BildirimDurumu;
+  dongu: DonguDurumu;
   kapat: () => void;
 }
 
-export function Ayarlar({ eposta, alan, yarimlar, kapat }: Ozellik) {
+export function Ayarlar({ eposta, alan, yarimlar, bildirim, dongu, kapat }: Ozellik) {
   const [cikis, setCikis] = useState(false);
   const renk = useRenk();
-  if (cikis) return <Cikis eposta={eposta} yarimlar={yarimlar} kapat={kapat} />;
+  if (cikis) return <Cikis eposta={eposta} yarimlar={yarimlar} bildirimiKapat={bildirim.kapat} kapat={kapat} />;
   return (
     <Pencere baslik="Ayarlar" tam kapat={kapat}>
       <section className="kutu renk-karti" aria-label="Renk">
@@ -45,6 +50,7 @@ export function Ayarlar({ eposta, alan, yarimlar, kapat }: Ozellik) {
         </div>
         <p className="soluk">Dokununca hemen değişir. Yalnızca bu cihazda geçerlidir.</p>
       </section>
+      <Bildirimler bildirim={bildirim} acik={dongu.acik} neden={dongu.neden} />
       <section className="kutu bilgi-satirlari" aria-label="Hesap">
         <p>
           <span>E-posta</span>

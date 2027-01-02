@@ -49,6 +49,11 @@ export interface Emek {
   soru: number;
 }
 
+/** Elle yapılan düzeltme. `sifir`: kullanıcı dakikayı bilerek 0 yazdı; işaretten süre gelmez. */
+export interface ElleEmek extends Emek {
+  sifir?: true;
+}
+
 /**
  * Bir görevin ya da konu hedefinin işareti ve elle yapılan düzeltmesi. Kronometrenin dakikası burada
  * tutulmaz, kronometre kayıtlarından hesaplanır; iki kez sayılamaz. Görevin adını da taşır: görev
@@ -69,7 +74,7 @@ export interface Ilerleme extends Damga {
   /** Kutunun işaretlendiği gün; işaretli değilse boş. */
   yapildigiGun: string;
   /** Güne göre, kronometreden gelene eklenecek (eksi ise düşülecek) emek. */
-  elle: Record<string, Emek>;
+  elle: Record<string, ElleEmek>;
 }
 
 /** Ekranda görünen görev: plandaki satır ve emeği. */
@@ -86,6 +91,8 @@ export interface Gorev extends PlanGorevi {
   kronometre: Record<string, Emek>;
   /** Çalışan ya da onay bekleyen dahil, bağlı kronometre kaydı var. */
   bagli: boolean;
+  /** Bağlı kronometresi çalışıyor ya da süresi onay bekliyor: dakikası henüz belli değil. */
+  suruyor: boolean;
   /** Değilse uygulamadan eklenmiş ya da yazıdan çıkarılmış ama çalışılmıştır. */
   planda: boolean;
   kayit: Ilerleme | null;
@@ -108,6 +115,10 @@ export const KONU_SINIRI = 100;
 export const YAZI_SINIRI = 20_000;
 export const DAKIKA_SINIRI = 1440;
 export const SORU_SINIRI = 2000;
+
+/** "|" program yazısında sütun ayırır; adın içinde kalırsa yazı bozulur. */
+export const gorevAdi = (ad: string): string =>
+  ad.replace(/\|/g, '/').replace(/\s+/g, ' ').trim().slice(0, GOREV_ADI_SINIRI);
 
 export const TUR_ADI: Record<GorevTuru, string> = { hedef: 'Hedef', yetisirse: 'Yetişirse', ekstra: 'Ekstra' };
 export const YER_ADI: Record<Yer, string> = { ev: 'Ev', okul: 'Okul' };
@@ -236,6 +247,7 @@ export function gorevleriKur(h: Hafta, ilerlemeler: Ilerleme[], oturumlar: Oturu
         gunluk,
         kronometre,
         bagli: kayitlari.length > 0,
+        suruyor: kayitlari.some((o) => o.durum !== 'tamam'),
         planda: !!plan,
         kayit,
       };
@@ -272,9 +284,15 @@ export function emekGunu(g: Gorev, bugun: string): string {
 
 /**
  * Kullanıcının yazdığı toplama göre elle düzeltmeyi hesaplar. Artış `eklenenGun`e yazılır;
- * azalış emeğin bulunduğu en yeni günden geriye doğru düşülür.
+ * azalış emeğin bulunduğu en yeni günden geriye doğru düşülür. `sifir`: 0 dakikayı kullanıcı yazdı.
  */
-export function elleDuzelt(g: Gorev, dk: number, soru: number, eklenenGun: string): Record<string, Emek> {
+export function elleDuzelt(
+  g: Gorev,
+  dk: number,
+  soru: number,
+  eklenenGun: string,
+  sifir = false,
+): Record<string, ElleEmek> {
   const hedef: Record<string, Emek> = structuredClone(g.gunluk);
   hedef[eklenenGun] ??= { dk: 0, soru: 0 };
   const sirali = Object.keys(hedef).sort().reverse();
@@ -288,7 +306,7 @@ export function elleDuzelt(g: Gorev, dk: number, soru: number, eklenenGun: strin
       fark += dus;
     }
   }
-  const elle: Record<string, Emek> = {};
+  const elle: Record<string, ElleEmek> = {};
   for (const gun of new Set([...Object.keys(hedef), ...Object.keys(g.kronometre)])) {
     const e = {
       dk: (hedef[gun]?.dk ?? 0) - (g.kronometre[gun]?.dk ?? 0),
@@ -296,6 +314,7 @@ export function elleDuzelt(g: Gorev, dk: number, soru: number, eklenenGun: strin
     };
     if (e.dk !== 0 || e.soru !== 0) elle[gun] = e;
   }
+  if (sifir) elle[eklenenGun] = { dk: 0, soru: 0, ...elle[eklenenGun], sifir: true };
   return elle;
 }
 
@@ -311,7 +330,7 @@ export function elleyiKirp(
   g: Gorev,
   eski: Oturum,
   yeni: Oturum | null,
-): { elle: Record<string, Emek>; dk: number; soru: number } | null {
+): { elle: Record<string, ElleEmek>; dk: number; soru: number } | null {
   const kronometre = structuredClone(g.kronometre);
   for (const [o, isaret] of [[eski, -1], [yeni, 1]] as const) {
     for (const [gun, e] of Object.entries(o ? kronometreEmegi([o]) : {})) {
@@ -320,13 +339,13 @@ export function elleyiKirp(
       k.soru = Math.max(0, k.soru + isaret * e.soru);
     }
   }
-  const elle: Record<string, Emek> = {};
+  const elle: Record<string, ElleEmek> = {};
   let degisti = false;
   for (const [gun, e] of Object.entries(g.kayit?.elle ?? {})) {
     const k = kronometre[gun] ?? { dk: 0, soru: 0 };
-    const kirpilan = { dk: kirp(e.dk, k.dk), soru: kirp(e.soru, k.soru) };
+    const kirpilan: ElleEmek = { ...e, dk: kirp(e.dk, k.dk), soru: kirp(e.soru, k.soru) };
     degisti ||= kirpilan.dk !== e.dk || kirpilan.soru !== e.soru;
-    if (kirpilan.dk !== 0 || kirpilan.soru !== 0) elle[gun] = kirpilan;
+    if (kirpilan.dk !== 0 || kirpilan.soru !== 0 || kirpilan.sifir) elle[gun] = kirpilan;
   }
   if (!degisti) return null;
   const gunluk = gunlukEmek(kronometre, elle);
@@ -344,6 +363,19 @@ export function konulariKur(h: Hafta, ilerlemeler: Ilerleme[]): Konu[] {
 
 /** Çalışan kronometre de emektir: görev o sırada yazıdan çıkarılırsa kaybolmaz. */
 export const emekVar = (g: Gorev): boolean => g.yapildi || g.gercek > 0 || g.cozulen > 0 || g.bagli;
+
+/** Kullanıcı dakikayı bilerek 0 yazdı mı? */
+export const sifirlandi = (g: Gorev): boolean => Object.values(g.kayit?.elle ?? {}).some((e) => e.sifir);
+
+/**
+ * Kronometresiz ve elle dakika yazılmadan işaretlenen işin süresi: tahmini dakikası. Görevde dakika varsa,
+ * kullanıcı onu sonradan sıfırladıysa da, yalnızca o sayılır.
+ */
+export function isaretSuresi(g: Gorev): number {
+  const dakikali =
+    sifirlandi(g) || [g.kronometre, g.kayit?.elle ?? {}].some((gunler) => Object.values(gunler).some((e) => e.dk !== 0));
+  return g.yapildi && !g.suruyor && !dakikali ? (g.tahmini ?? 0) : 0;
+}
 
 /** Haftanın bütün günleri: yazıda olanlar ve görevi bulunanlar. */
 export function haftaninGunleri(h: HaftaVerisi, gorevler: { gun: string }[]): string[] {
@@ -365,14 +397,6 @@ export function toplamlar(gorevler: Gorev[]) {
   };
 }
 
-/** O gün verilen emek; görev sonradan başka güne taşınmış olsa da. */
-export function gununEmegi(gorevler: Gorev[], gun: string): Emek {
-  return {
-    dk: topla(gorevler.map((g) => g.gunluk[gun]?.dk ?? 0)),
-    soru: topla(gorevler.map((g) => g.gunluk[gun]?.soru ?? 0)),
-  };
-}
-
 /**
  * Yazıdaki ders adının kronometredeki karşılığı. "Kimya" hem TYT hem AYT'de olabilir:
  * tek karşılığı yoksa tahmin edilmez, kayıt yazıdaki adla tutulur.
@@ -388,10 +412,31 @@ export function kronometreDersi(ders: string, alan: Alan): string {
 
 // ---- Claude'a gönderilecek sonuç ----
 
-export function haftaSonucu(h: Hafta, gorevler: Gorev[], konular: Konu[]): string {
+/** Sonuçta yazan sayılar; `haftaSkoru`nun verdiği. */
+interface SonucSayilari {
+  calisilan: number;
+  bagsiz: number;
+  isaretten: number;
+  cozulen: number;
+}
+
+export function haftaSonucu(
+  h: Hafta,
+  gorevler: Gorev[],
+  konular: Konu[],
+  skor: { gunler: (SonucSayilari & { gun: string })[]; hafta: SonucSayilari },
+): string {
   const satirlar = [`HAFTA SONUCU: ${noktaliTarih(h.baslangic)} - ${noktaliTarih(h.bitis)}`];
+  // Görevlerin dakikasında görünmeyen süre ayrıca yazılır; yoksa toplam satırları tutmaz görünürdü.
+  const calisilanYaz = (s: SonucSayilari | undefined) => {
+    const parcalar = [
+      s && s.isaretten > 0 && `${dkYaz(s.isaretten)} işaretlenen işlerin tahmini süresi`,
+      s && s.bagsiz > 0 && `${dkYaz(s.bagsiz)} göreve bağlı olmayan çalışma`,
+    ].filter(Boolean);
+    return `çalışılan ${dkYaz(s?.calisilan ?? 0)}${parcalar.length > 0 ? ` (${parcalar.join(', ')})` : ''}`;
+  };
   // Programda olmayan günde de çalışılmış olabilir.
-  const calisilan = gorevler.flatMap((g) => Object.keys(g.gunluk).map((gun) => ({ gun })));
+  const calisilan = skor.gunler.filter((s) => s.calisilan > 0 || s.cozulen > 0);
   for (const gun of haftaninGunleri(h, [...gorevler, ...calisilan])) {
     const enAz = h.gunler[gun];
     satirlar.push('', `GÜN: ${noktaliTarih(gun)} ${haftaninGunu(gun)}${enAz ? ` | en az ${dkYaz(enAz)}` : ''}`);
@@ -411,8 +456,10 @@ export function haftaSonucu(h: Hafta, gorevler: Gorev[], konular: Konu[]): strin
       );
     }
     const yapilan = bugunku.filter((g) => g.yapildi).length;
-    const emek = gununEmegi(gorevler, gun);
-    satirlar.push(`Gün toplamı: ${yapilan} / ${bugunku.length} görev, çalışılan ${dkYaz(emek.dk)}, çözülen ${emek.soru} soru`);
+    const s = skor.gunler.find((x) => x.gun === gun);
+    satirlar.push(
+      `Gün toplamı: ${yapilan} / ${bugunku.length} görev, ${calisilanYaz(s)}, çözülen ${s?.cozulen ?? 0} soru`,
+    );
   }
   if (konular.length > 0) {
     satirlar.push('', 'KONU HEDEFLERİ', ...konular.map((k) => `${k.yapildi ? 'Bitti' : 'Bitmedi'}: ${k.ad}`));
@@ -422,8 +469,8 @@ export function haftaSonucu(h: Hafta, gorevler: Gorev[], konular: Konu[]): strin
     '',
     'HAFTA TOPLAMI',
     `Görev: ${t.yapilan} / ${t.gorev}`,
-    `Süre: çalışılan ${dkYaz(t.gercek)}, tahmini ${dkYaz(t.tahmini)}`,
-    `Soru: çözülen ${t.cozulen}, hedef ${t.hedefSoru}`,
+    `Süre: ${calisilanYaz(skor.hafta)}, tahmini ${dkYaz(t.tahmini)}`,
+    `Soru: çözülen ${skor.hafta.cozulen}, hedef ${t.hedefSoru}`,
   );
   return satirlar.join('\n');
 }

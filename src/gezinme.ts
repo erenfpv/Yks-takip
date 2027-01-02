@@ -23,7 +23,7 @@ const ustteki = (yigin: Gorunum[], sekme: Sekme): number => yigin.map((g): Sekme
  * Her sekmenin kendi sayfası vardır; birini kapatmak öbür sekmedeki yarım yazıya dokunmaz.
  */
 export function useGezinme() {
-  const [sekme, setSekme] = useState<Sekme>('kronometre');
+  const [sekme, setSekme] = useState<Sekme>('program');
   const [yigin, setYigin] = useState<Gorunum[]>([]);
   const [silmeSorusu, setSilmeSorusu] = useState(false);
   const kirli = useRef(new Set<Sekme>());

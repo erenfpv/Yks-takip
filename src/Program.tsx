@@ -1,31 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hedefiYaz } from './adimlar';
 import { AyKarti, ayYaz } from './AyKarti';
+import type { BildirimDurumu } from './bildirim';
+import { BildirimKarti } from './Bildirimler';
+import { claudeEki } from './claudeEki';
 import { bugunTarihi } from './deneme';
 import type { Alan } from './dersler';
+import { CihazReddi, GunReddi, SonrayaReddi } from './DonguRetleri';
 import type { useGezinme } from './gezinme';
 import { EkstraPenceresi, EmekPenceresi } from './GorevPencereleri';
-import { GunIsleri, GunKarti } from './GunIsleri';
+import { GunIsleri, GunKarti, TekrarOnerileri } from './GunIsleri';
 import {
   adimMi,
+  cihazMi,
+  gunMu,
   ilerlemeMi,
   programMi,
   reddiKapat,
+  sonrayaMi,
   type Girdi,
   type IlerlemeGirdisi,
   type ProgramGirdisi,
 } from './gunluk';
+import { GunuKapat } from './GunuKapat';
 import {
   useEkran,
   useEksikOlabilir,
   useTekSefer,
+  useYaklasti,
+  type DonguDurumu,
   type HaftaninHali,
   type ProgramDurumu,
   type YolDurumu,
 } from './kancalar';
 import { KapaliSatir } from './KapaliSatir';
+import type { KarneKonusu } from './karne';
+import { useKopyala } from './Kopyala';
 import { OnayKarti } from './Kronometre';
-import { baslat } from './oturumlar';
 import { Pencere } from './Pencere';
 import {
   dkYaz,
@@ -35,7 +46,6 @@ import {
   haftaKisaYaz,
   haftaSonucu,
   haftaYaz,
-  kronometreDersi,
   toplamlar,
   type Gorev,
   type Hafta,
@@ -60,7 +70,11 @@ import {
 import { DersOzetTablosu, DersTablosu } from './ProgramTablosu';
 import { TARIF, programYaz } from './programYazisi';
 import { Ok } from './Simge';
+import type { TekrarDurumu } from './Tekrar';
+import { tekrarIsiMi, type KonuDurumu } from './tekrar';
+import { tempoHaftalari } from './tempo';
 import { haftaSkoru } from './skor';
+import { Sonraya } from './Sonraya';
 import type { Oturum } from './sure';
 import {
   ayTablosu,
@@ -70,7 +84,6 @@ import {
   haftaCizgileri,
   haftaGunleri,
   haftaTablosu,
-  type TabloHaftasi,
 } from './tablo';
 import { AdimReddi, YolHaritasi, YolHatasi, yolBilgisi } from './YolHaritasi';
 
@@ -82,6 +95,14 @@ interface Ozellik {
   yol: YolDurumu;
   /** null: henüz okunmadı. */
   calisanlar: Oturum[] | null;
+  /** null: şu an başlatılamaz. */
+  gorevBaslat: ((g: Gorev) => void) | null;
+  tekrar: TekrarDurumu;
+  dongu: DonguDurumu;
+  bildirim: BildirimDurumu;
+  ayarlariAc: () => void;
+  konular: Map<string, KarneKonusu>;
+  durumlar: Map<string, KonuDurumu>;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
   onaylar: Oturum[];
   reddedilen: Girdi[];
@@ -94,7 +115,8 @@ interface Ozellik {
 type Bilgi = { yer: 'ust' | 'program' | 'dugmeler'; yazi: string };
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, yol, calisanlar, onaylar, reddedilen, cevrimici, gezinme, tamamlandi } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, bildirim, ayarlariAc, konular, durumlar, onaylar, reddedilen, cevrimici } = p;
+  const { gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
   /** Kullanıcının seçtiği hafta. null: bu hafta. */
@@ -106,7 +128,7 @@ export function Program(p: Ozellik) {
   const [ekstra, setEkstra] = useState<{ hafta: string; gun: string; sira: number } | null>(null);
   const [silinecek, setSilinecek] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<Bilgi | null>(null);
-  const [kopya, setKopya] = useState<string | null>(null);
+  const [kopyala, kopyaPenceresi] = useKopyala((yazi) => setBilgi({ yer: 'dugmeler', yazi }));
   const [ay, setAy] = useState<string | null>(null);
   const [ayGorunumu, setAyGorunumu] = useState(true);
   const tablet = useEkran('(min-width: 700px)');
@@ -149,23 +171,16 @@ export function Program(p: Ozellik) {
   /** Seçili gün, bu haftanın bugünü mü? */
   const bugunMu = !!buHafta && acikId === buHafta.id && gun === bugun;
   const gorevler = icerik?.gorevler.filter((x) => x.gun === gun) ?? [];
-  const skor = acik && icerik && haftaSkoru(acik, icerik.gorevler, icerik.bagsiz, bugun);
+  const skor = acik && icerik && haftaSkoru(icerik, bugun);
   const gunSkoru = skor?.gunler.find((x) => x.gun === gun);
   const eksikGun = skor?.gunler.filter((x) => x.durum === 'eksik').length ?? 0;
   const enAz = acik?.gunler[gun] ?? 0;
   const calisilan = gunSkoru?.calisilan ?? 0;
 
-  // ---- Görev düğmeleri ----
-  // Çift dokunuş iki kronometre başlatmasın; kronometre görününce ya da durunca açılır.
-  const [basliyor, setBasliyor] = useState(false);
-  const calisanSayisi = calisanlar?.length ?? 0;
-  useEffect(() => setBasliyor(false), [calisanSayisi]);
-  const baslatilir = !kapali && !!calisanlar && calisanSayisi === 0 && !basliyor;
-  const gorevBaslat = (x: Gorev) => {
-    setBasliyor(true);
-    void baslat(uid, kronometreDersi(x.ders, alan), gorevBagi(x)).then((oldu) => oldu || setBasliyor(false));
-  };
+  // "Program kaydedildi." başka sekmeye geçince kalkar.
+  if (gezinme.sekme !== 'program' && bilgi?.yer === 'program') setBilgi(null);
 
+  // ---- Görev düğmeleri ----
   const yarinki = buHafta && yarininHaftasi(haftalar, buHafta, bugun);
   // Pencere açıkken başka cihazdan değişiklik gelirse son halin üstüne yazılır.
   const duzeltilenHal = duzeltilen && (program.gorevBul(gorevBagi(duzeltilen)) ?? duzeltilen);
@@ -174,23 +189,21 @@ export function Program(p: Ozellik) {
     bugununIsi &&
     !kapali &&
     !duzeltilenHal.yapildi &&
+    // Yetişmeyen tekrar yarın kendiliğinden gelir.
+    !tekrarIsiMi(duzeltilenHal) &&
     !!yarinki &&
     !tasinmisMi(duzeltilenHal, buHafta!, yarinki, bugun);
   const [tasiniyor, tasimaBaslat] = useTekSefer(`${buHafta?.surum}|${duzeltilenHal?.id}|${duzeltilenHal?.kayit?.surum}`);
 
   // ---- Tablo ve ay ----
-  const kaynak = (h: Hafta): TabloHaftasi | null => {
-    const i = program.icerik(h);
-    return i && { hafta: h, gorevler: i.gorevler, bagsiz: i.bagsiz };
-  };
-  const tablo = acik && icerik && haftaTablosu(kaynak(acik)!, bugun);
+  const tablo = acik && icerik && haftaTablosu(icerik, bugun);
   const haftaYuzdesi = tablo && buguneKadar(tablo, bugun).yuzde;
   const buAy = bugun.slice(0, 7);
   const ilkAy = haftalar.reduce((enEski, h) => (h.baslangic.slice(0, 7) < enEski ? h.baslangic.slice(0, 7) : enEski), buAy);
   // Bakılan ayın haftaları silinmiş olabilir.
   const acikAy = ay && ay >= ilkAy ? ay : buAy;
   const ayHaftalari = ayinHaftalari(haftalar, acikAy);
-  const ayKaynaklari = ayHaftalari.flatMap((h) => kaynak(h) ?? []);
+  const ayKaynaklari = ayHaftalari.flatMap((h) => program.icerik(h) ?? []);
   const ayVerisi =
     ayKaynaklari.length === ayHaftalari.length
       ? { tablo: ayTablosu(acikAy, ayKaynaklari, bugun), cizgiler: haftaCizgileri(acikAy, ayKaynaklari, bugun) }
@@ -202,6 +215,39 @@ export function Program(p: Ozellik) {
   const ozetler = ayVerisi ? dersOzetleri(ayVerisi.tablo, bugun) : [];
   const ayAcik = tablet && ayGorunumu;
 
+  // ---- "Haftayı Claude'a gönder" ----
+  // Son haftalar, düğmeye yaklaşılınca ya da basılınca okunur. Basıldıysa okununca kopyalanır.
+  const altBolum = useRef<HTMLDivElement>(null);
+  const altta = useYaklasti(altBolum);
+  const [gonderilecek, setGonderilecek] = useState(false);
+  const tempolar = tempoHaftalari(haftalar, null, bugun);
+  const tempoIdleri = altta || gonderilecek ? tempolar.map((h) => h.id).join(' ') : '';
+  useEffect(() => {
+    for (const id of tempoIdleri.split(' ').filter(Boolean)) izle(id);
+  }, [tempoIdleri, izle]);
+  const tempoKaynaklari = tempolar.flatMap((h) => program.icerik(h) ?? []);
+  const tempoOkundu = tempoKaynaklari.length === tempolar.length;
+  const tempoOnbellekten = tempoOkundu && tempoKaynaklari.some((h) => h.onbellekten);
+  const tempoEksik = useEksikOlabilir(tempoOnbellekten, cevrimici);
+  const tempoHazir = tempoOkundu && (!tempoOnbellekten || tempoEksik);
+  const claudeaGonder = () => {
+    if (!acik || !icerik || !skor) return;
+    const sonuc = haftaSonucu(acik, icerik.gorevler, icerik.konular, skor);
+    const ek = claudeEki(tempoKaynaklari, konular, durumlar, alan, bugun);
+    void kopyala(
+      `${sonuc}\n${ek}`.trimEnd(),
+      `Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.${
+        tempoEksik ? ' İnternete ulaşılamadı: eski haftaların sayıları eksik olabilir.' : ''
+      }`,
+    );
+  };
+  const kopyalanir = gonderilecek && tempoHazir;
+  useEffect(() => {
+    if (!kopyalanir) return;
+    setGonderilecek(false);
+    claudeaGonder();
+  });
+
   const silinen = haftalar.find((h) => h.id === silinecek) ?? null;
   const silinenIcerik = silinen && program.icerik(silinen);
   // Soru açıkken hafta başka cihazda silindiyse pencere kapanır.
@@ -211,14 +257,6 @@ export function Program(p: Ozellik) {
     setBilgi(null);
     gezinme.ac({ sekme: 'program', tur: 'yazi', hafta, metin, temel, ret });
   };
-  async function kopyala(metin: string, sonra: string) {
-    try {
-      await navigator.clipboard.writeText(metin);
-      setBilgi({ yer: 'dugmeler', yazi: sonra });
-    } catch {
-      setKopya(metin);
-    }
-  }
   const bilgiYaz = (yer: Bilgi['yer']) =>
     bilgi?.yer === yer && (
       <p className="bilgi" role="status">
@@ -265,6 +303,15 @@ export function Program(p: Ozellik) {
         {reddedilen.filter(adimMi).map((r) => (
           <AdimReddi key={r.adim.surum} uid={uid} r={r} yol={yol} />
         ))}
+        {reddedilen.filter(gunMu).map((r) => (
+          <GunReddi key={r.kayit.surum} uid={uid} r={r} dongu={dongu} gorevBul={program.gorevBul} />
+        ))}
+        {reddedilen.filter(sonrayaMi).map((r) => (
+          <SonrayaReddi key={r.kayit.surum} uid={uid} r={r} />
+        ))}
+        {reddedilen.filter(cihazMi).map((r) => (
+          <CihazReddi key={r.kayit.surum} uid={uid} r={r} />
+        ))}
         {onaylar.map((o) => (
           <OnayKarti key={o.id} uid={uid} alan={alan} oturum={o} simdi={simdi} tamamlandi={tamamlandi} />
         ))}
@@ -272,6 +319,18 @@ export function Program(p: Ozellik) {
         {eksik && (
           <p className="ikaz">İnternete ulaşılamıyor: bu haftanın işaretleri ve dakikaları eksik görünebilir.</p>
         )}
+
+        <GunuKapat
+          uid={uid}
+          dongu={dongu}
+          program={program}
+          buHafta={buHafta}
+          bugun={bugun}
+          saat={zaman.getHours()}
+          cevrimici={cevrimici}
+          tekrar={tekrar}
+        />
+        {dongu.acik && <BildirimKarti bildirim={bildirim} ayarlariAc={ayarlariAc} />}
 
         <div className={ayAcik ? 'program-izgarasi ay-acik' : 'program-izgarasi'}>
           <div className="sutun gun-alani">
@@ -295,7 +354,17 @@ export function Program(p: Ozellik) {
                 </p>
               </div>
               {program.haftalar !== null && !gunler.includes(gun) ? (
-                <p className="soluk">Bugün için program yok.</p>
+                <>
+                  <p className="soluk">Bugün için program yok.</p>
+                  {tekrar.oneriler.length > 0 && (
+                    <div className="gorev-grubu" role="group" aria-label="Tekrar">
+                      <h3>Tekrar</h3>
+                      <ul className="gorevler">
+                        <TekrarOnerileri tekrar={tekrar} />
+                      </ul>
+                    </div>
+                  )}
+                </>
               ) : (
                 icerik && (
                   <GunIsleri
@@ -304,13 +373,15 @@ export function Program(p: Ozellik) {
                     bugunMu={bugunMu}
                     tasinamaz={bugunMu && !yarinki}
                     gorevler={gorevler}
+                    tekrar={tekrar}
                     calisanlar={calisanlar}
-                    baslat={baslatilir ? gorevBaslat : null}
+                    baslat={gorevBaslat}
                     tamamlandi={tamamlandi}
                     duzelt={setDuzeltilen}
                   />
                 )
               )}
+              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar, Günü kapat, Sonraya ve bildirimler kapalı. {dongu.neden}</p>}
               {(bugunMu || !buHafta) && (
                 <button
                   disabled={kapali || !bugunMu || !icerik}
@@ -484,22 +555,23 @@ export function Program(p: Ozellik) {
                 />
               </KapaliSatir>
             )}
+            {dongu.sonraya.length > 0 && (
+              <KapaliSatir baslik="Sonraya" bilgi={`${dongu.sonraya.length} iş`}>
+                <Sonraya uid={uid} isler={dongu.sonraya} buHafta={kapali || !dongu.acik ? null : buHafta} bugun={bugun} />
+              </KapaliSatir>
+            )}
           </div>
 
-          <div className="program-alti">
+          <div className="program-alti" ref={altBolum}>
             {bilgiYaz('dugmeler')}
             <button onClick={() => void kopyala(TARIF, 'Tarif kopyalandı. Claude sohbetine yapıştır.')}>Tarifi kopyala</button>
             {acik && icerik && (
               <>
                 <button
-                  onClick={() =>
-                    void kopyala(
-                      haftaSonucu(acik, icerik.gorevler, icerik.konular),
-                      'Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.',
-                    )
-                  }
+                  disabled={gonderilecek}
+                  onClick={() => (tempoHazir ? claudeaGonder() : setGonderilecek(true))}
                 >
-                  Haftayı Claude’a gönder
+                  {gonderilecek ? 'Hazırlanıyor…' : 'Haftayı Claude’a gönder'}
                 </button>
                 <button className="yazi-dugme tehlike" disabled={kapali} onClick={() => setSilinecek(acik.id)}>
                   Bu haftayı sil
@@ -516,6 +588,7 @@ export function Program(p: Ozellik) {
             ‹ Geri
           </button>
           <ProgramFormu
+            bugun={bugun}
             acilis={g}
             program={program}
             kirliBildir={gezinme.kirliBildir}
@@ -542,7 +615,7 @@ export function Program(p: Ozellik) {
               ? () => tasimaBaslat(() => yarinaTasi(uid, duzeltilenHal, buHafta!, yarinki!, bugun))
               : null
           }
-          baslat={bugununIsi && duzeltilenHal.yapildi && baslatilir ? () => gorevBaslat(duzeltilenHal) : null}
+          baslat={bugununIsi && duzeltilenHal.yapildi && gorevBaslat ? () => gorevBaslat(duzeltilenHal) : null}
           kapat={() => setDuzeltilen(null)}
         />
       )}
@@ -556,13 +629,7 @@ export function Program(p: Ozellik) {
           kapat={() => setSilinecek(null)}
         />
       )}
-      {kopya !== null && (
-        <Pencere baslik="Yazıyı buradan kopyala" kapat={() => setKopya(null)}>
-          <p className="soluk">Tarayıcı kendiliğinden kopyalamaya izin vermedi. Kutudaki yazının tamamını seçip kopyala.</p>
-          <textarea aria-label="Kopyalanacak yazı" rows={10} readOnly value={kopya} onFocus={(e) => e.target.select()} />
-          <button onClick={() => setKopya(null)}>Kapat</button>
-        </Pencere>
-      )}
+      {kopyaPenceresi}
     </>
   );
 }

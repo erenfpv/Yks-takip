@@ -1,5 +1,9 @@
 import type { Adim, AdimVerisi } from './adim';
+import type { Analiz } from './analiz';
+import type { Cihaz } from './bildirim';
 import type { Deneme } from './deneme';
+import type { GunKaydi, SonrayaIsi } from './gunSonu';
+import type { KonuKaydi } from './karne';
 import type { Ilerleme } from './program';
 import type { Oturum } from './sure';
 
@@ -26,20 +30,52 @@ export type ProgramGirdisi = Sessiz & {
 };
 /** `temel`: değişikliğin dayandığı hal; neyin değiştirildiği buna bakılarak anlaşılır. Yeni adımda yoktur. */
 export type AdimGirdisi = { tur: 'yaz' | 'sil'; adim: Adim; temel: AdimVerisi | null };
-export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi | AdimGirdisi;
+/** Öğrenme döngüsünün kayıtları; anahtarı, belgelerin durduğu yerdir. */
+export interface Kayitlar {
+  analizler: Analiz;
+  karne: KonuKaydi;
+  gunler: GunKaydi;
+  sonraya: SonrayaIsi;
+  cihazlar: Cihaz;
+}
+export type KayitYeri = keyof Kayitlar;
+/** `temel`: değişikliğin dayandığı hal. Yeni kayıtta yoktur. */
+export type KayitGirdisi<Y extends KayitYeri = KayitYeri> = {
+  [K in Y]: Sessiz & { tur: 'yaz' | 'sil'; yer: K; kayit: Kayitlar[K]; temel: Kayitlar[K] | null };
+}[Y];
+export type Girdi = OturumGirdisi | DenemeGirdisi | IlerlemeGirdisi | ProgramGirdisi | AdimGirdisi | KayitGirdisi;
 
 export const oturumMu = (g: Girdi): g is OturumGirdisi => 'oturum' in g;
 export const denemeMi = (g: Girdi): g is DenemeGirdisi => 'deneme' in g;
 export const ilerlemeMi = (g: Girdi): g is IlerlemeGirdisi => 'ilerleme' in g;
 export const programMi = (g: Girdi): g is ProgramGirdisi => 'program' in g;
 export const adimMi = (g: Girdi): g is AdimGirdisi => 'adim' in g;
+export const kayitMi = (g: Girdi): g is KayitGirdisi => 'kayit' in g;
+export const analizMi = (g: Girdi): g is KayitGirdisi<'analizler'> => kayitMi(g) && g.yer === 'analizler';
+export const karneMi = (g: Girdi): g is KayitGirdisi<'karne'> => kayitMi(g) && g.yer === 'karne';
+export const gunMu = (g: Girdi): g is KayitGirdisi<'gunler'> => kayitMi(g) && g.yer === 'gunler';
+export const sonrayaMi = (g: Girdi): g is KayitGirdisi<'sonraya'> => kayitMi(g) && g.yer === 'sonraya';
+export const cihazMi = (g: Girdi): g is KayitGirdisi<'cihazlar'> => kayitMi(g) && g.yer === 'cihazlar';
 export const sessizMi = (g: Girdi): boolean => 'sessiz' in g && g.sessiz === true;
 export function kayitOf(g: Girdi): { id: string; surum: string; onceki: string } {
   if (denemeMi(g)) return g.deneme;
   if (ilerlemeMi(g)) return g.ilerleme;
   if (adimMi(g)) return g.adim;
+  if (kayitMi(g)) return g.kayit;
   return programMi(g) ? g.program : g.oturum;
 }
+
+/** Belgenin durduğu yer. */
+export function yeri(g: Girdi): string {
+  if (kayitMi(g)) return g.yer;
+  if (denemeMi(g)) return 'denemeler';
+  if (ilerlemeMi(g)) return 'ilerleme';
+  if (adimMi(g)) return 'adimlar';
+  return programMi(g) ? 'haftalar' : 'oturumlar';
+}
+
+/** Belgenin adresi. Kimlik tek başına yetmez: deneme ile analizinin kimliği aynıdır. */
+export const adresi = (g: Girdi): string => `${yeri(g)}/${kayitOf(g).id}`;
 
 type Kutu = 'bekleyen' | 'reddedilen';
 
@@ -108,9 +144,10 @@ function zincir(liste: Girdi[], surum: string): Set<string> {
     const aranan: string = s;
     const yer = liste.findIndex((x) => kayitOf(x).surum === aranan);
     if (yer < 0) break;
-    const { id, onceki } = kayitOf(liste[yer]!);
+    const adres = adresi(liste[yer]!);
+    const { onceki } = kayitOf(liste[yer]!);
     // Silinip aynı kimlikle yeniden açılmışsa (aynı tarihli hafta) silme de kabul edilmiş demektir.
-    const silme = liste.slice(0, yer).findLast((x) => x.tur === 'sil' && kayitOf(x).id === id);
+    const silme = liste.slice(0, yer).findLast((x) => x.tur === 'sil' && adresi(x) === adres);
     s = onceki || (silme && kayitOf(silme).surum);
   }
   return damgalar;
@@ -162,13 +199,13 @@ export function ilerlemeleriUnut(uid: string, idler: string[]): void {
 }
 
 /**
- * Aynı kayıt için yalnızca son ret gösterilir. Kaydedilemeyen deneme, görev, adım ve program bunun
+ * Aynı kronometre kaydı için yalnızca son ret gösterilir. Kaydedilemeyen öbür kayıtlar bunun
  * dışındadır: her birinin sayıları ve yazısı, kullanıcı kapatana kadar durur.
  */
 export function reddet(uid: string, girdi: Girdi): void {
-  const { id, surum } = kayitOf(girdi);
+  const { surum } = kayitOf(girdi);
   const kalir = (g: Girdi) =>
-    kayitOf(g).surum !== surum && (kayitOf(g).id !== id || (!oturumMu(g) && g.tur === 'yaz'));
+    kayitOf(g).surum !== surum && (adresi(g) !== adresi(girdi) || (!oturumMu(g) && g.tur === 'yaz'));
   if (!sessizMi(girdi)) yaz('reddedilen', uid, (l) => [...l.filter(kalir), girdi]);
   bekleyendenCikar(uid, surum);
 }
@@ -197,8 +234,8 @@ export function kabulEdildi(girdi: Girdi, sunucu: { surum: string; onceki: strin
   if (girdi.tur === 'sil') return sunucu === null;
   if (!sunucu) return false;
   const { surum, onceki } = kayitOf(girdi);
-  // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Hafta ve görev işareti
-  // iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
-  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi) || adimMi(girdi))) return true;
+  // Rastgele kimlikli kayıt sunucudaysa onu başlatan yazma kabul edilmiştir. Öbürleri (hafta, görev işareti,
+  // analiz, konu, gün) iki cihazda aynı kimlikle açılabilir; orada damgaya bakılır.
+  if (onceki === '' && (oturumMu(girdi) || denemeMi(girdi) || adimMi(girdi) || sonrayaMi(girdi))) return true;
   return sunucu.surum === surum || sunucu.onceki === surum;
 }

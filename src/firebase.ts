@@ -16,7 +16,7 @@ const TEST = import.meta.env.MODE === 'e2e';
 
 // Bu bilgiler gizli değildir; kayıtları firestore.rules korur.
 const ayarlar = TEST
-  ? { apiKey: 'test', projectId: 'demo-yks' }
+  ? { apiKey: 'test', projectId: 'demo-yks', messagingSenderId: '1', appId: '1:1:web:1' }
   : {
       apiKey: 'AIzaSyB2zHBuVPXPgEexW5HAto0gmRYDBG6Y3Ws',
       authDomain: 'yks-takip-2a39e.firebaseapp.com',
@@ -26,7 +26,7 @@ const ayarlar = TEST
       appId: '1:129610426829:web:5badae1a2c44008aee7c84',
     };
 
-const uygulama = initializeApp(ayarlar);
+export const uygulama = initializeApp(ayarlar);
 
 /**
  * Firebase, açılışta hesabı sunucudan yenilemeyi dener ve telefonda 60 saniyeye kadar bekler.

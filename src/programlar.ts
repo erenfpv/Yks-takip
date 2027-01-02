@@ -9,24 +9,29 @@ import {
   where,
   writeBatch,
   type DocumentData,
-  type WriteBatch,
 } from 'firebase/firestore';
 import { bugunTarihi } from './deneme';
 import { db } from './firebase';
-import { ilerlemeleriUnut, type IlerlemeGirdisi, type ProgramGirdisi } from './gunluk';
+import type { SonrayaIsi } from './gunSonu';
+import { ilerlemeleriUnut, type Girdi, type ProgramGirdisi } from './gunluk';
+import { birlikteSilme, kayitYazimi } from './kayitlar';
 import {
+  elleDuzelt,
+  emekGunu,
   emekVar,
   haftaKimligi,
+  sifirlandi,
   tarihEkle,
-  type Emek,
+  type ElleEmek,
   type Gorev,
   type Hafta,
   type HaftaVerisi,
   type Ilerleme,
   type Konu,
+  type PlanGorevi,
 } from './program';
 import type { Degisiklik } from './programDegisikligi';
-import { gonder, yeniKimlik } from './yazma';
+import { gonder, yeniKimlik, type Yazim } from './yazma';
 
 const haftaBelgesi = (uid: string, id: string) => doc(db, 'kullanicilar', uid, 'haftalar', id);
 const ilerlemeler = (uid: string) => collection(db, 'kullanicilar', uid, 'ilerleme');
@@ -104,17 +109,19 @@ export function gorevIsaretle(uid: string, g: Gorev, yapildi: boolean): Promise<
   return ilerlemeKaydet(uid, ilerlemesi(g, { yapildi, yapildigiGun: yapildi ? bugunTarihi() : '' }), g.gercek, g.cozulen);
 }
 
-export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, dk: number, soru: number): void {
+/** Sonucu sorularak biten iş: çözülen sorunun toplamı yazılır, kutusu işaretlenir. */
+export function gorevBitir(uid: string, g: Gorev, soru: number): void {
+  const bugun = bugunTarihi();
+  const elle = elleDuzelt(g, g.gercek, soru, emekGunu(g, bugun), sifirlandi(g));
+  void ilerlemeKaydet(uid, ilerlemesi(g, { yapildi: true, yapildigiGun: bugun, elle }), g.gercek, soru);
+}
+
+export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): void {
   void ilerlemeKaydet(uid, ilerlemesi(g, { elle }), dk, soru);
 }
 
 /** Kronometre kaydıyla birlikte tek seferde gönderilen görev düzeltmesi: kayıt reddedilirse bu da olmaz. */
-export interface BirlikteYazma {
-  girdi: IlerlemeGirdisi;
-  ekle: (yazim: WriteBatch) => void;
-}
-
-export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, Emek>, dk: number, soru: number): BirlikteYazma {
+export function birlikteDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): Yazim {
   const i = ilerlemesi(g, { elle });
   return {
     girdi: { tur: 'yaz', ilerleme: i, dk, soru, sessiz: true },
@@ -236,6 +243,101 @@ export function yarinaTasi(uid: string, g: Gorev, h: Hafta, hedef: Hafta, bugun:
   // Eski haftanın damgası da günlüğe girer; yoksa o haftanın bekleyen yazısı reddedilmiş sanılırdı.
   if (yeniEski) void gonder(uid, programGirdisi('yaz', yeniEski, { sessiz: true }), islem);
   return gonder(uid, programGirdisi('yaz', yeniHedef, { aciklama }), islem);
+}
+
+/** İşin bugüne yazılacak satırı. */
+function bugunkuSatir(g: Omit<PlanGorevi, 'no'>, bugun: string): PlanGorevi {
+  const { sira, ders, ad, tur, yer, tahmini, hedefSoru, not } = g;
+  return { gun: bugun, sira, no: 900, ders, ad, tur, yer, tahmini, hedefSoru, not };
+}
+
+const adlariYaz = (isler: { ad: string }[]) => isler.map((g) => `"${g.ad}"`).join(', ');
+
+/**
+ * "Hangi üçüyle devam ediyorsun?": hiç çalışılmamış işlerden seçilenler bugüne, kalanlar "Sonraya"ya geçer.
+ * Plandan çıkması ve yeni yerine yazılması tek seferde gider: iş ya plandadır ya orada.
+ */
+export function isleriAyir(
+  uid: string,
+  secilen: Gorev[],
+  kalan: Gorev[],
+  haftalar: Hafta[],
+  buHafta: Hafta,
+  bugun: string,
+): Promise<boolean> {
+  const degisen = new Map<string, Hafta['gorevler']>();
+  const gorevleri = (id: string) => degisen.get(id) ?? haftalar.find((h) => h.id === id)?.gorevler ?? {};
+  const silinecek: Ilerleme[] = [];
+  const cikar = (g: Gorev) => {
+    const { [g.id]: satir, ...oburleri } = gorevleri(g.hafta);
+    if (satir) degisen.set(g.hafta, oburleri);
+    if (g.kayit) silinecek.push(g.kayit);
+  };
+  const isaretler: Yazim[] = [];
+  for (const g of secilen) {
+    if (g.hafta === buHafta.id && g.kayit) {
+      const i = ilerlemesi(g, { gun: bugun });
+      isaretler.push({
+        girdi: { tur: 'yaz', ilerleme: i, dk: g.gercek, soru: g.cozulen },
+        ekle: (b) => b.update(ilerlemeBelgesi(uid, i.id), belgeye(i)),
+      });
+    }
+    if (g.hafta !== buHafta.id) cikar(g);
+    else if (!g.planda) continue;
+    const id = g.hafta === buHafta.id ? g.id : yeniKimlik();
+    degisen.set(buHafta.id, { ...gorevleri(buHafta.id), [id]: bugunkuSatir(g, bugun) });
+  }
+  for (const g of kalan) {
+    cikar(g);
+    const { gun, sira, ders, ad, tur, yer, tahmini, hedefSoru, not } = g;
+    const is = { id: yeniKimlik(), gun, sira, ders, ad, tur, yer, tahmini, hedefSoru, not };
+    isaretler.push(kayitYazimi(uid, 'sonraya', null, is));
+  }
+
+  const aciklama = [
+    secilen.length > 0 && `Bugüne alınamadı: ${adlariYaz(secilen)}.`,
+    kalan.length > 0 && `"Sonraya"ya geçemedi: ${adlariYaz(kalan)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const yazimlar: Yazim[] = [...degisen].map(([id, gorevler], i) => {
+    const yeni = yeniHal(haftalar.find((h) => h.id === id)!, { gorevler });
+    return {
+      girdi: programGirdisi('yaz', yeni, i === 0 ? { aciklama } : { sessiz: true }),
+      ekle: (b) => b.update(haftaBelgesi(uid, id), belgeye(yeni)),
+    };
+  });
+  // Reddi programın uyarısı bildirir; plan değişmiyorsa (yalnız Ekstra işler) her iş kendi uyarısını gösterir.
+  const sessiz = yazimlar.length > 0;
+  yazimlar.push(...isaretler.map((y): Yazim => (sessiz ? { ...y, girdi: { ...y.girdi, sessiz: true } as Girdi } : y)));
+
+  const yazim = writeBatch(db);
+  for (const y of yazimlar) y.ekle(yazim);
+  for (const i of silinecek) {
+    yazim.update(ilerlemeBelgesi(uid, i.id), { durum: 'siliniyor', surum: yeniKimlik(), onceki: i.surum });
+  }
+  const islemler = [yazim.commit()];
+  if (silinecek.length > 0) {
+    const silme = writeBatch(db);
+    for (const i of silinecek) silme.delete(ilerlemeBelgesi(uid, i.id));
+    islemler.push(silme.commit());
+    ilerlemeleriUnut(uid, silinecek.map((i) => i.id));
+  }
+  const islem = Promise.all(islemler);
+  return Promise.all(yazimlar.map((y) => gonder(uid, y.girdi, islem))).then((s) => s.every(Boolean));
+}
+
+/** Bekleyen işi bugünün planına geri alır; "Sonraya"dan çıkması aynı seferde gider. */
+export function sonradanAl(uid: string, k: SonrayaIsi, buHafta: Hafta, bugun: string): Promise<boolean> {
+  const yeni = yeniHal(buHafta, { gorevler: { ...buHafta.gorevler, [k.id]: bugunkuSatir(k, bugun) } });
+  const cikan = birlikteSilme(uid, 'sonraya', k);
+  const yazim = writeBatch(db).update(haftaBelgesi(uid, buHafta.id), belgeye(yeni));
+  cikan.isaret.ekle(yazim);
+  const silme = writeBatch(db);
+  cikan.silme(silme);
+  const islem = Promise.all([yazim.commit(), silme.commit()]);
+  void gonder(uid, cikan.isaret.girdi, islem);
+  return gonder(uid, programGirdisi('yaz', yeni, { aciklama: `${adlariYaz([k])} bugüne alınamadı.` }), islem);
 }
 
 /**
