@@ -1,12 +1,9 @@
 import type { Alan } from './dersler';
+import { SINAV_GUNU } from './sinav';
 import { kalanGun } from './sure';
 
-const TYT_GUNU = '2027-06-19';
-/** AYT ve YDT aynı gün. */
-const IKINCI_GUN = '2027-06-20';
-
 export function KalanGun({ alan, simdi }: { alan: Alan; simdi: number }) {
-  const tyt = kalanGun(TYT_GUNU, simdi);
+  const tyt = kalanGun(SINAV_GUNU.tyt, simdi);
   return (
     <section className="ust-kart kalan" aria-label="Sınava kalan gün">
       <div className="sinav">
@@ -18,7 +15,7 @@ export function KalanGun({ alan, simdi }: { alan: Alan; simdi: number }) {
       </div>
       <div className="sinav">
         <span>
-          {gunSozu(kalanGun(IKINCI_GUN, simdi))}
+          {gunSozu(kalanGun(SINAV_GUNU.ayt, simdi))}
           <span className="soluk">{alan === 'dil' ? 'YDT' : 'AYT'}, 20 Haziran</span>
         </span>
       </div>

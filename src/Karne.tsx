@@ -18,15 +18,18 @@ import {
 import { kayitYaz } from './kayitlar';
 import { dersRengi } from './ortakDers';
 import { Pencere } from './Pencere';
-import { DERS_SINIRI, type Gorev, type Hafta } from './program';
+import { gorevAdi, type Gorev, type Hafta } from './program';
 import { ekstraEkle } from './programlar';
 import { UcNokta } from './Simge';
+import { konununDersi, type KonuDurumu } from './tekrar';
+import { calistimYaz } from './tekrarlar';
 
 interface Ozellik {
   uid: string;
   alan: Alan;
   dongu: DonguDurumu;
   konular: Map<string, KarneKonusu>;
+  durumlar: Map<string, KonuDurumu>;
   program: ProgramDurumu;
   bugun: string;
   /** Bugünün haftası; program okunamadıysa ya da bugün hiçbir haftada değilse null. */
@@ -35,7 +38,7 @@ interface Ozellik {
 }
 
 /** Konu karnesi ve "Denemeden önce oku". */
-export function Karne({ uid, alan, dongu, konular, program, bugun, buHafta, bugunku }: Ozellik) {
+export function Karne({ uid, alan, dongu, konular, durumlar, program, bugun, buHafta, bugunku }: Ozellik) {
   const parca = useRef<HTMLElement>(null);
   const yaklasti = useYaklasti(parca);
   const [secili, setSecili] = useState<Sinav>('tyt');
@@ -67,8 +70,8 @@ export function Karne({ uid, alan, dongu, konular, program, bugun, buHafta, bugu
       hafta: buHafta!.id,
       gun: bugun,
       sira: Math.min(99, Math.max(0, ...bugunku.map((g) => g.sira)) + 1),
-      ders: `${sinavAdi(k.sinav, alan)} ${k.ders}`.slice(0, DERS_SINIRI),
-      ad: k.ad,
+      ders: konununDersi(k, alan),
+      ad: gorevAdi(k.ad),
       tahmini: null,
     });
   const duzeltilen = duzelt && konular.get(duzelt);
@@ -104,8 +107,10 @@ export function Karne({ uid, alan, dongu, konular, program, bugun, buHafta, bugu
                   key={s.konu.id}
                   satir={s}
                   bugun={bugun}
+                  durum={durumlar.get(s.konu.id)}
+                  calistim={dongu.acik ? () => calistimYaz(uid, s.konu) : null}
                   sonGun={sonCalisma(s.konu, gorevler)}
-                  eklendi={bugunku.some((g) => adAnahtari(g.ad) === adAnahtari(s.konu.ad))}
+                  eklendi={bugunku.some((g) => adAnahtari(g.ad) === adAnahtari(gorevAdi(s.konu.ad)))}
                   ekle={buHafta ? () => bugunEkle(s.konu) : null}
                   duzelt={dongu.acik ? () => setDuzelt(s.konu.id) : null}
                 />
@@ -132,6 +137,8 @@ export function Karne({ uid, alan, dongu, konular, program, bugun, buHafta, bugu
 
 function KonuSatiri({
   satir: { konu, kacan, bos, sebep },
+  durum,
+  calistim,
   bugun,
   sonGun,
   eklendi,
@@ -139,6 +146,9 @@ function KonuSatiri({
   duzelt,
 }: {
   satir: KarneSatiri;
+  durum: KonuDurumu | undefined;
+  /** null: şu an yazılamaz. */
+  calistim: (() => void) | null;
   bugun: string;
   sonGun: string | null;
   eklendi: boolean;
@@ -155,6 +165,7 @@ function KonuSatiri({
           <i className={`nokta-isareti ${dersRengi(konu.ders)}`} />
           {konu.ad}
         </p>
+        {durum?.oturdu && <p className="gorev-bilgi oturdu">Oturdu</p>}
         <p className="gorev-bilgi">
           {konu.ders}, {sayi}
         </p>
@@ -172,6 +183,19 @@ function KonuSatiri({
       <button className="uc-nokta" aria-label={`${konu.ad}: Adını değiştir`} disabled={!duzelt} onClick={() => duzelt?.()}>
         <UcNokta />
       </button>
+      {durum?.onceCalis && (
+        <p className="once-calis">
+          <span className="ikaz">Önce çalış</span>
+          <button
+            className="kucuk-dugme"
+            aria-label={`${konu.ad}: Çalıştım`}
+            disabled={!calistim}
+            onClick={() => calistim?.()}
+          >
+            Çalıştım
+          </button>
+        </p>
+      )}
     </li>
   );
 }

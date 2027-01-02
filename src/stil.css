@@ -3021,3 +3021,21 @@ tr.alt th {
   gap: 8px;
   margin-top: 6px;
 }
+
+.once-calis {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  margin-left: 17px;
+}
+
+.konu-karnesi .oturdu {
+  color: var(--iyi);
+}
+
+.tekrar-sonucu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

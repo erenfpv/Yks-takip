@@ -1,28 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { deneme, denemeyiAc, kacanlar, karne, konuSatirlari, listele, pencere, soru } from './denemeYardim';
 import { PAZARTESI, PROGRAM, bolum, programYaz, programliAc, saat, satir } from './programYardim';
 import { cevrimdisiHazir, cihaz, davetKodunuKur, esitlendi, girisYap, kapatAc, sekme, uyeOl, yeniEposta } from './yardim';
 
 test.beforeAll(() => davetKodunuKur());
 
-const kacanlar = (p: Page) => bolum(p, 'Kaçan sorular');
-const karne = (p: Page) => bolum(p, 'Konu karnesi');
-const konuSatirlari = (p: Page) => karne(p).getByRole('listitem');
-const pencere = (p: Page) => p.getByRole('dialog');
-
-const deneme = (ad: string, tarih: string, ek: object = {}) => ({
-  tarih,
-  ad,
-  sinav: 'TYT',
-  dersler: { Türkçe: [38, 1, 1], Sosyal: [20, 0, 0], Matematik: [37, 2, 1], Fen: [20, 0, 0] },
-  ...ek,
-});
-const soru = (konu: string, ek: object = {}) => ({ ders: 'Matematik', konu, sonuc: 'yanlış', ...ek });
-
-async function listele(p: Page, liste: object[]) {
-  await p.getByRole('button', { name: 'İçe aktar' }).click();
-  await p.getByLabel('Deneme metni').fill(JSON.stringify({ denemeler: liste }));
-  await p.getByRole('button', { name: 'Listeyi göster' }).click();
-}
 async function soruEkle(p: Page, s: { ders: string; konu: string; no?: string; bos?: true; sebep?: string; not?: string }) {
   await kacanlar(p).getByRole('button', { name: 'Soru ekle' }).click();
   await pencere(p).getByLabel('Ders').selectOption(s.ders);
@@ -34,7 +16,6 @@ async function soruEkle(p: Page, s: { ders: string; konu: string; no?: string; b
   await pencere(p).getByRole('button', { name: 'Ekle' }).click();
   await expect(pencere(p)).toHaveCount(0);
 }
-const denemeyiAc = (p: Page, ad: string) => p.locator('.deneme-listesi li').filter({ hasText: ad }).getByRole('button').click();
 
 test('kaçan sorular elle eklenir, düzeltilir, silinir; öbür cihazda görünür, denemeyle birlikte silinir', async ({
   page,

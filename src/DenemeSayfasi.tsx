@@ -19,6 +19,7 @@ import { CubukGrafik, SonucGrafigi } from './Grafik';
 import { KacanSorular } from './KacanSorular';
 import type { DonguDurumu } from './kancalar';
 import type { KarneKonusu } from './karne';
+import { tuttuMu } from './tekrar';
 
 interface Ozellik {
   uid: string;
@@ -107,6 +108,11 @@ export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, du
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section className="kutu" aria-label="Tuttu mu?">
+        <h2>Tuttu mu?</h2>
+        <p>{dongu.neden ?? tuttuMu(konular.values(), d, dongu.analizler.find((a) => a.id === d.id) ?? null)}</p>
       </section>
 
       <KacanSorular key={d.id} uid={uid} alan={alan} deneme={d} dongu={dongu} konular={konular} />

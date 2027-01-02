@@ -41,6 +41,7 @@ import type { KarneKonusu } from './karne';
 import { analizYaz } from './kayitlar';
 import { dersRengi } from './ortakDers';
 import type { Gorev, Hafta } from './program';
+import type { KonuDurumu } from './tekrar';
 import { yeniKimlik } from './yazma';
 
 interface Ozellik {
@@ -49,6 +50,7 @@ interface Ozellik {
   denemeler: DenemeDurumu;
   dongu: DonguDurumu;
   konular: Map<string, KarneKonusu>;
+  durumlar: Map<string, KonuDurumu>;
   program: ProgramDurumu;
   bugun: string;
   buHafta: Hafta | null;

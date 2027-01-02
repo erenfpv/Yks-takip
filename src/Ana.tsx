@@ -29,6 +29,9 @@ import { bagHaftasi, elleyiKirp, gorevBagi, gununHaftasi, kronometreDersi, type 
 import { Program } from './Program';
 import { birlikteDuzelt } from './programlar';
 import { gunAdi, saatYaz, sureYaz, type Oturum } from './sure';
+import { TekrarSonucu, type TekrarDurumu } from './Tekrar';
+import { bugununTekrarlari, isinTekrari, kodlariTopla, konuDurumlari, type TekrarOnerisi } from './tekrar';
+import { tekrarBitir, tekrarIsiYaz } from './tekrarlar';
 
 const SAYFA = 50;
 
@@ -67,10 +70,15 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     const e = g && elleyiKirp(g, eski, yeni);
     return e ? birlikteDuzelt(uid, g, e.elle, e.dk, e.soru) : null;
   };
-  // Göreve bağlı kronometre durunca çözülen soru sorulur.
+  // Göreve bağlı kronometre durunca çözülen soru, tekrarsa sonucu sorulur.
   const [soruSor, setSoruSor] = useState<Oturum | null>(null);
+  const [sonucSor, setSonucSor] = useState<{ tekrar: TekrarOnerisi; is: Gorev | null; gun: string } | null>(null);
   const tamamlandi = (o: Oturum) => {
-    if (o.gorev) setSoruSor(o);
+    if (!o.gorev) return;
+    const is = program.gorevBul(o.gorev);
+    const t = is && tekrar.acikMi(is);
+    if (t) tekrar.bitir(t, is);
+    else setSoruSor(o);
   };
 
   // Tarayıcı yer açmak için cihazdaki kayıtları silmesin.
@@ -89,13 +97,37 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
   const programKapali = program.hata || !program.hazir || program.haftalar === null;
   const gorevBaslat =
     !programKapali && !!aciklar && calisanSayisi === 0 && !basliyor
-      ? (g: Gorev) => {
+      ? (g: Pick<Gorev, 'id' | 'hafta' | 'ders'>) => {
           setBasliyor(true);
           void baslat(uid, kronometreDersi(g.ders, alan), gorevBagi(g)).then((oldu) => oldu || setBasliyor(false));
         }
       : null;
   const buHafta = gununHaftasi(program.haftalar ?? [], bugun, zaman.getHours());
   const bugunku = (buHafta && program.icerik(buHafta)?.gorevler.filter((g) => g.gun === bugun)) ?? [];
+
+  // ---- Tekrar ----
+  const durumlar = useMemo(
+    () => konuDurumlari(konular.values(), denemeler.liste ?? [], bugun),
+    [konular, denemeler.liste, bugun],
+  );
+  const kodlar = useMemo(() => kodlariTopla(konular.values()), [konular]);
+  // Bugünün işleri okunmadan öneri çıkmaz: başlatılmış tekrar ikinci kez önerilirdi.
+  const tekrarAcik = dongu.acik && !programKapali && (!buHafta || !!program.icerik(buHafta));
+  const bosSira = Math.min(99, Math.max(0, ...bugunku.map((g) => g.sira)) + 1);
+  const tekrar: TekrarDurumu = {
+    oneriler: tekrarAcik
+      ? bugununTekrarlari(konular.values(), durumlar, bugun, bugunku.flatMap((g) => isinTekrari(g, kodlar) ?? []))
+      : [],
+    baslat:
+      gorevBaslat && buHafta
+        ? (t) => {
+            const { id, ders } = tekrarIsiYaz(uid, t, alan, buHafta.id, bugun, bosSira);
+            gorevBaslat({ id, ders, hafta: buHafta.id });
+          }
+        : null,
+    acikMi: (g) => (dongu.acik && !g.yapildi ? isinTekrari(g, kodlar) : null),
+    bitir: (t, is) => setSonucSor({ tekrar: t, is, gun: is?.gun ?? bugun }),
+  };
 
   const esitlendi =
     bekleyen.length === 0 &&
@@ -209,6 +241,7 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             denemeler={denemeler}
             dongu={dongu}
             konular={konular}
+            durumlar={durumlar}
             program={program}
             bugun={bugun}
             buHafta={programKapali ? null : buHafta}
@@ -228,6 +261,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             yol={yol}
             calisanlar={aciklar && calisanlar}
             gorevBaslat={gorevBaslat}
+            tekrar={tekrar}
+            dongu={dongu}
             onaylar={onaylar.filter((o) => o.gorev)}
             reddedilen={reddedilen}
             cevrimici={cevrimici}
@@ -249,6 +284,21 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             oturum={soruSor}
             gorevAdi={program.gorevBul(soruSor.gorev)?.ad ?? null}
             kapat={() => setSoruSor(null)}
+          />
+        )}
+        {sonucSor && (
+          <TekrarSonucu
+            tekrar={sonucSor.tekrar}
+            gun={sonucSor.gun}
+            kaydet={(sonuclar) => {
+              const { tekrar: t, is, gun } = sonucSor;
+              // Pencere açıkken başka cihazdan değişiklik geldiyse son halin üstüne yazılır.
+              const guncel = sonuclar.map((s) => ({ ...s, konu: konular.get(s.konu.id) ?? s.konu }));
+              const guncelIs = is && (program.gorevBul(gorevBagi(is)) ?? is);
+              const yer = guncelIs ? { is: guncelIs } : buHafta ? { hafta: buHafta.id, sira: bosSira } : null;
+              tekrarBitir(uid, alan, t, guncel, gun, yer);
+            }}
+            kapat={() => setSonucSor(null)}
           />
         )}
         {gezinme.silmeSorusu && (

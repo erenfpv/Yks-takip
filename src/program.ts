@@ -116,6 +116,10 @@ export const YAZI_SINIRI = 20_000;
 export const DAKIKA_SINIRI = 1440;
 export const SORU_SINIRI = 2000;
 
+/** "|" program yazısında sütun ayırır; adın içinde kalırsa yazı bozulur. */
+export const gorevAdi = (ad: string): string =>
+  ad.replace(/\|/g, '/').replace(/\s+/g, ' ').trim().slice(0, GOREV_ADI_SINIRI);
+
 export const TUR_ADI: Record<GorevTuru, string> = { hedef: 'Hedef', yetisirse: 'Yetişirse', ekstra: 'Ekstra' };
 export const YER_ADI: Record<Yer, string> = { ev: 'Ev', okul: 'Okul' };
 

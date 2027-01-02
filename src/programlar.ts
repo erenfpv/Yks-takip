@@ -14,8 +14,11 @@ import { bugunTarihi } from './deneme';
 import { db } from './firebase';
 import { ilerlemeleriUnut, type ProgramGirdisi } from './gunluk';
 import {
+  elleDuzelt,
+  emekGunu,
   emekVar,
   haftaKimligi,
+  sifirlandi,
   tarihEkle,
   type ElleEmek,
   type Gorev,
@@ -101,6 +104,13 @@ function ilerlemesi(g: Gorev, degisen: Partial<Ilerleme>): Ilerleme {
 
 export function gorevIsaretle(uid: string, g: Gorev, yapildi: boolean): Promise<boolean> {
   return ilerlemeKaydet(uid, ilerlemesi(g, { yapildi, yapildigiGun: yapildi ? bugunTarihi() : '' }), g.gercek, g.cozulen);
+}
+
+/** Sonucu sorularak biten iş: çözülen sorunun toplamı yazılır, kutusu işaretlenir. */
+export function gorevBitir(uid: string, g: Gorev, soru: number): void {
+  const bugun = bugunTarihi();
+  const elle = elleDuzelt(g, g.gercek, soru, emekGunu(g, bugun), sifirlandi(g));
+  void ilerlemeKaydet(uid, ilerlemesi(g, { yapildi: true, yapildigiGun: bugun, elle }), g.gercek, soru);
 }
 
 export function emegiDuzelt(uid: string, g: Gorev, elle: Record<string, ElleEmek>, dk: number, soru: number): void {

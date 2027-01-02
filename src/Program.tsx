@@ -5,7 +5,7 @@ import { bugunTarihi } from './deneme';
 import type { Alan } from './dersler';
 import type { useGezinme } from './gezinme';
 import { EkstraPenceresi, EmekPenceresi } from './GorevPencereleri';
-import { GunIsleri, GunKarti } from './GunIsleri';
+import { GunIsleri, GunKarti, TekrarOnerileri } from './GunIsleri';
 import {
   adimMi,
   ilerlemeMi,
@@ -19,6 +19,7 @@ import {
   useEkran,
   useEksikOlabilir,
   useTekSefer,
+  type DonguDurumu,
   type HaftaninHali,
   type ProgramDurumu,
   type YolDurumu,
@@ -59,6 +60,8 @@ import {
 import { DersOzetTablosu, DersTablosu } from './ProgramTablosu';
 import { TARIF, programYaz } from './programYazisi';
 import { Ok } from './Simge';
+import type { TekrarDurumu } from './Tekrar';
+import { tekrarIsiMi } from './tekrar';
 import { haftaSkoru } from './skor';
 import type { Oturum } from './sure';
 import {
@@ -82,6 +85,8 @@ interface Ozellik {
   calisanlar: Oturum[] | null;
   /** null: şu an başlatılamaz. */
   gorevBaslat: ((g: Gorev) => void) | null;
+  tekrar: TekrarDurumu;
+  dongu: DonguDurumu;
   /** Göreve bağlı, süresi onay bekleyen kayıtlar. */
   onaylar: Oturum[];
   reddedilen: Girdi[];
@@ -94,7 +99,7 @@ interface Ozellik {
 type Bilgi = { yer: 'ust' | 'program' | 'dugmeler'; yazi: string };
 
 export function Program(p: Ozellik) {
-  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, onaylar, reddedilen, cevrimici } = p;
+  const { uid, alan, simdi, program, yol, calisanlar, gorevBaslat, tekrar, dongu, onaylar, reddedilen, cevrimici } = p;
   const { gezinme, tamamlandi } = p;
   const { izle } = program;
   const g = gezinme.gorunum('program');
@@ -168,6 +173,8 @@ export function Program(p: Ozellik) {
     bugununIsi &&
     !kapali &&
     !duzeltilenHal.yapildi &&
+    // Yetişmeyen tekrar yarın kendiliğinden gelir.
+    !tekrarIsiMi(duzeltilenHal) &&
     !!yarinki &&
     !tasinmisMi(duzeltilenHal, buHafta!, yarinki, bugun);
   const [tasiniyor, tasimaBaslat] = useTekSefer(`${buHafta?.surum}|${duzeltilenHal?.id}|${duzeltilenHal?.kayit?.surum}`);
@@ -277,7 +284,17 @@ export function Program(p: Ozellik) {
                 </p>
               </div>
               {program.haftalar !== null && !gunler.includes(gun) ? (
-                <p className="soluk">Bugün için program yok.</p>
+                <>
+                  <p className="soluk">Bugün için program yok.</p>
+                  {tekrar.oneriler.length > 0 && (
+                    <div className="gorev-grubu" role="group" aria-label="Tekrar">
+                      <h3>Tekrar</h3>
+                      <ul className="gorevler">
+                        <TekrarOnerileri tekrar={tekrar} />
+                      </ul>
+                    </div>
+                  )}
+                </>
               ) : (
                 icerik && (
                   <GunIsleri
@@ -286,6 +303,7 @@ export function Program(p: Ozellik) {
                     bugunMu={bugunMu}
                     tasinamaz={bugunMu && !yarinki}
                     gorevler={gorevler}
+                    tekrar={tekrar}
                     calisanlar={calisanlar}
                     baslat={gorevBaslat}
                     tamamlandi={tamamlandi}
@@ -293,6 +311,7 @@ export function Program(p: Ozellik) {
                   />
                 )
               )}
+              {dongu.neden && gun === bugun && <p className="ikaz">Tekrar kapalı. {dongu.neden}</p>}
               {(bugunMu || !buHafta) && (
                 <button
                   disabled={kapali || !bugunMu || !icerik}

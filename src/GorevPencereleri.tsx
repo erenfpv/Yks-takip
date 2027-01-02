@@ -9,6 +9,7 @@ import {
   SORU_SINIRI,
   elleDuzelt,
   emekGunu,
+  gorevAdi,
   gunYaz,
   isaretSuresi,
   sifirlandi,
@@ -187,8 +188,7 @@ export function EkstraPenceresi({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          // "|" program yazısında sütun ayırır; adın içinde kalırsa yazı bozulur.
-          const temizAd = ad.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+          const temizAd = gorevAdi(ad);
           const dk = tahmini === '' ? null : Number(tahmini);
           const h: string[] = [];
           if (!temizAd) h.push('İşin adını yaz.');
