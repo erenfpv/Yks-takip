@@ -9,7 +9,7 @@ Bu dosya uygulamanın sözleşmesidir. Burada yazmayan bir özellik eklenmez.
 | 3. — 2. parça: Haftalık Programım | yapıldı |
 | 3. — 3. parça: Programın grafikleri | yapıldı |
 | 3. — 4. parça: Yeni görünüm, tablo ve ay grafiği | yapıldı |
-| 3. — 5. parça: Öğrenme döngüsü | yapılıyor |
+| 3. — 5. parça: Öğrenme döngüsü | yapıldı |
 
 Parçalar sırayla ve ayrı ayrı yapıldı. Yeni bir parça önce buraya yazılır, kullanıcı isteyince başlanır.
 
@@ -328,7 +328,7 @@ Denemede kaçan soru konuya, konu tekrara, tekrar sonraki denemeye bağlanır. B
 - **Kuyruğa giriş:** sebebi "Yolunu kuramadım" olan konu, denemeden iki gün sonra gelir. "Bilmiyordum" olan konu karnede "Önce çalış" görünür; "Çalıştım" deyince iki gün sonra gelir. "Süre yetmedi" olan konu karma sete girer. "İşlem ya da dikkat" ve sebebi yazılmayan soru kuyruğa girmez. Bir konuda birden çok sebep varsa önce Bilmiyordum, sonra Yolunu kuramadım, sonra Süre yetmedi geçerlidir; biten tekrar öncekileri kapatır.
 - **Aralıklar:** 2 gün, 7 gün, 21 gün, sonra ilgili sınava kalan günün %15'i, en az 5 gün. Sınavdan sonra tekrar gelmez.
 - Bitince kaç soru çözüldüğü ve kaçının doğru olduğu sorulur. %80 ve üstü: sonraki aralık. %50–80: aynı aralık. %50 altı: konu "Önce çalış"a döner ve iki gün sonra yeniden gelir.
-- Konu yeni bir denemede bu sebeplerden biriyle yeniden kaçarsa baştan başlar; günü gelmiş tekrar bu yüzden ertelenmez. Aynı gün olanlar şu sırayla sayılır: tekrar, deneme, "Çalıştım".
+- Konu yeni bir denemede bu sebeplerden biriyle yeniden kaçarsa baştan başlar; günü gelmiş tekrar bu yüzden ertelenmez; sebep "Bilmiyordum" ise konu önce çalışılır, tekrarı "Çalıştım"dan iki gün sonra gelir. Aynı gün olanlar şu sırayla sayılır: tekrar, deneme, "Çalıştım".
 - Üst üste üç kez %80'i geçen ve sonraki denemede yanlışı ya da boşu olmayan konu "Oturdu" olur, kuyruktan çıkar. Denemede yeniden kaçarsa "Oturdu" kalkar. Sonraki deneme, o dersten kaçan sorusu ya da çıkan konusu yazılmış ya da o derste hiç yanlışı ve boşu olmayan ilk denemedir; başka dersin branş denemesine bakılmaz.
 - Günde en çok iki tekrar ve 25 dakika gelir. Önce çok soru kaybettiren konu gelir. Yetişmeyen sessizce sonraki güne kayar; biriken tekrar sayısı hiçbir yerde yazmaz.
 - **Karma set:** aynı dersten tekrarı gelen ya da "Süre yetmedi" olan en az üç konu varsa, o günün tekrarları yerine en çok kaybettiren üçünden tek karma set gelir: "Karma set: 4 A konusu, 4 B konusu, 4 C konusu, 18 dk". Sonuç konu konu sorulur. O gün tekrar yapıldıysa karma set gelmez.

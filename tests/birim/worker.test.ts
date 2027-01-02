@@ -192,6 +192,10 @@ it('geçersiz cihazın kaydı silinir, öbür hatalarda silinmez; birinin hatas�
   expect(cihazlar).toEqual(['gecici', 'yeni', 'bozuk-c', 'veli-c']);
   expect(gidenler().map((m) => m.fid).sort()).toEqual(['eski', 'gecici', 'veli-c', 'yeni']);
   expect(gunluk).toEqual(['aksam {"kisi":3,"gonderilen":2,"silinen":1,"hatali":2,"atlanan":0}']);
+  // Hiçbiri gitmediyse çalışma hatalı biter: Cloudflare'in listesinde kırmızı görünür.
+  kayitlar = {};
+  kisi('bozuk');
+  await expect(aksam()).rejects.toThrow('Hiç bildirim gönderilemedi.');
 });
 
 it('ücretsiz planın 50 istek sınırı aşılmaz; kalanların sırası ertesi gün gelir', async () => {

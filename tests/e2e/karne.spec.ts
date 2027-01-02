@@ -153,7 +153,7 @@ test('karne: bugüne iş ekleme, en son çalışma, ad değiştirme, sorarak bir
   const cok = Array.from({ length: 11 }, (_, i) => soru(`Konu ${String(i + 1).padStart(2, '0')}`));
   await listele(page, [
     deneme('Örnek 1', '2026-12-20', { kacanlar: [...cok, soru('Örnek tek'), soru('Örnek tek'), soru('Örnek tekr'), soru('Örnek tekr'), soru('Örnek tekr')] }),
-    { ...deneme('Örnek 2', '2026-12-21', { kacanlar: [soru('AYT konusu')] }), sinav: 'AYT Branş', dersler: { Matematik: [39, 1, 0] } },
+    { ...deneme('Örnek 2', '2026-12-21', { kacanlar: [soru('Örnek tekr')] }), sinav: 'AYT Branş', dersler: { Matematik: [39, 1, 0] } },
   ]);
   await page.getByRole('button', { name: '2 denemeyi kaydet' }).click();
   await expect(konuSatirlari(page)).toHaveCount(10);
@@ -161,7 +161,7 @@ test('karne: bugüne iş ekleme, en son çalışma, ad değiştirme, sorarak bir
   await karne(page).getByRole('button', { name: 'Bütün konuları göster (13)' }).click();
   await expect(konuSatirlari(page)).toHaveCount(13);
   await karne(page).getByRole('button', { name: 'AYT' }).click();
-  await expect(konuSatirlari(page)).toHaveText([/^AYT konusu/]);
+  await expect(konuSatirlari(page)).toHaveText([/^Örnek tekr/]);
   await karne(page).getByRole('button', { name: 'TYT' }).click();
 
   // Adında konu geçen iş ("Örnek tekrar") bitince son çalışma görünür.
@@ -173,6 +173,10 @@ test('karne: bugüne iş ekleme, en son çalışma, ad değiştirme, sorarak bir
 
   await karne(page).getByRole('button', { name: 'Örnek tekr: Bugüne ekle' }).click();
   await expect(karne(page).getByRole('button', { name: 'Örnek tekr: Bugünde var' })).toBeDisabled();
+  // AYT'nin aynı adlı konusu ayrıdır.
+  await karne(page).getByRole('button', { name: 'AYT' }).click();
+  await expect(karne(page).getByRole('button', { name: 'Örnek tekr: Bugüne ekle' })).toBeEnabled();
+  await karne(page).getByRole('button', { name: 'TYT' }).click();
   await sekme(page, 'Haftalık Programım');
   await expect(page.getByRole('group', { name: 'Ekstra' })).toContainText('Örnek tekrTYT Matematik');
   await sekme(page, 'Denemelerim');
@@ -303,5 +307,44 @@ test('kaçan soruları görmemiş cihaz denemeyi silemez; silinen denemenin soru
   await expect(tablet.getByText('Henüz deneme yok')).toBeVisible();
   await expect(page.locator('.uyari')).toHaveCount(0);
   await esitlendi(page);
+  await baglam.close();
+});
+
+test('pencere açıkken başka cihazda değişen soru ezilmez, yeni eklenen soru denemeyle silinmez', async ({ page, browser }) => {
+  const eposta = yeniEposta();
+  await uyeOl(page, eposta);
+  await sekme(page, 'Denemelerim');
+  await listele(page, [deneme('Örnek 1', '2026-12-20', { kacanlar: [soru('Örnek konu', { no: 5 })] })]);
+  await page.getByRole('button', { name: '1 denemeyi kaydet' }).click();
+  await esitlendi(page);
+  const { baglam, sayfa: tablet } = await cihaz(browser);
+  await girisYap(tablet, eposta);
+  await sekme(tablet, 'Denemelerim');
+  const duzelt = 'Matematik 5. soru, Örnek konu: Düzelt';
+  for (const p of [page, tablet]) await denemeyiAc(p, 'Örnek 1');
+  await kacanlar(page).getByRole('button', { name: duzelt }).click();
+  await kacanlar(tablet).getByRole('button', { name: duzelt }).click();
+  await pencere(tablet).getByLabel('Sebep').selectOption('Yolunu kuramadım');
+  await pencere(tablet).getByRole('button', { name: 'Kaydet' }).click();
+  await expect(kacanlar(page)).toContainText('Yolunu kuramadım');
+  await pencere(page).getByLabel('Not').fill('telefondaki not');
+  await pencere(page).getByRole('button', { name: 'Kaydet' }).click();
+  const ret = page.locator('.uyari').filter({ hasText: 'Kaçan sorulardaki değişiklik kaydedilemedi' });
+  await page.goBack();
+  await expect(ret).toContainText('telefondaki not');
+  await denemeyiAc(page, 'Örnek 1');
+  for (const p of [page, tablet]) await expect(kacanlar(p).getByRole('listitem')).toHaveText('5Örnek konuYolunu kuramadımYanlış');
+  await page.goBack();
+  await ret.getByRole('button', { name: 'Kayıtlı olan kalsın' }).click();
+
+  // Silme sorusu ekrandayken eklenen soru görülmemiştir.
+  await denemeyiAc(page, 'Örnek 1');
+  await page.getByRole('button', { name: 'Sil', exact: true }).click();
+  await soruEkle(tablet, { ders: 'Fizik', konu: 'Sonradan eklenen' });
+  await expect(kacanlar(page).getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Evet, sil' }).click();
+  await expect(page.getByRole('heading', { name: 'Bu deneme silinemedi' })).toBeVisible();
+  await expect(karne(page)).toContainText('Sonradan eklenen');
+  await expect(kacanlar(tablet).getByRole('listitem')).toHaveCount(2);
   await baglam.close();
 });

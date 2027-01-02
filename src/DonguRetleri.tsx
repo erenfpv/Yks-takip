@@ -105,7 +105,8 @@ export function KarneReddi({
 }) {
   const { kayit, temel } = r;
   const konu = konular.get(kimligiBul(kayit, new Map(dongu.karne.map((k) => [k.id, k])), kayit.id));
-  const yeniAd = kayit.yeniAd !== (temel?.yeniAd ?? '') ? kayit.yeniAd : temel && kayit.ad !== temel.ad ? kayit.ad : '';
+  const eskiAd = temel?.ad ?? konu?.ad ?? kayit.ad;
+  const yeniAd = kayit.yeniAd !== (temel?.yeniAd ?? '') ? kayit.yeniAd : kayit.ad !== eskiAd ? kayit.ad : '';
   const calistim = kayit.calistim.filter((g) => !temel?.calistim.includes(g));
   const tekrarlar = satirFarki(kayit.tekrarlar, temel?.tekrarlar ?? {});
   const kapat = () => reddiKapat(uid, kayit.surum);
@@ -126,7 +127,7 @@ export function KarneReddi({
     <div className="kutu uyari" role="alert">
       <h2>Konu karnesindeki değişiklik kaydedilemedi</h2>
       <p>
-        {kayit.ders}: {temel?.ad ?? kayit.ad}
+        {kayit.ders}: {eskiAd}
       </p>
       <Satirlar
         satirlar={[

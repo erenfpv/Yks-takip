@@ -208,10 +208,7 @@ const harfler = (s: string): string =>
     .replace(/[çğıöşü]/g, (h) => 'cgiosu'['çğıöşü'.indexOf(h)]!)
     .replace(/[^a-z]/g, '');
 const SONUC_OKUMA: Record<string, SoruSonucu> = { yanlis: 'yanlis', bos: 'bos' };
-const SEBEP_OKUMA: Record<string, Sebep | ''> = {
-  '': '',
-  ...Object.fromEntries(SEBEPLER.map((s) => [harfler(s.ad), s.id])),
-};
+const SEBEP_OKUMA: Record<string, Sebep> = Object.fromEntries(SEBEPLER.map((s) => [harfler(s.ad), s.id]));
 
 function analiziCoz(
   ham: Record<string, unknown>,
@@ -264,7 +261,8 @@ function analiziCoz(
     }
     const sonuc = typeof s.sonuc === 'string' ? SONUC_OKUMA[harfler(s.sonuc)] : undefined;
     if (!sonuc) return hatali('sonucu "yanlış" ya da "boş" olmalı.');
-    const sebep = SEBEP_OKUMA[typeof (s.sebep ?? '') === 'string' ? harfler((s.sebep as string) ?? '') : '?'];
+    const hamSebep = s.sebep ?? '';
+    const sebep = typeof hamSebep !== 'string' ? undefined : hamSebep.trim() === '' ? '' : SEBEP_OKUMA[harfler(hamSebep)];
     if (sebep === undefined) return hatali(`sebebi şunlardan biri olmalı: ${SEBEPLER.map((x) => x.ad).join(', ')}.`);
     const not = s.not ?? '';
     if (typeof not !== 'string' || not.length > SORU_NOTU_SINIRI) {

@@ -226,12 +226,20 @@ export function Program(p: Ozellik) {
     for (const id of tempoIdleri.split(' ').filter(Boolean)) izle(id);
   }, [tempoIdleri, izle]);
   const tempoKaynaklari = tempolar.flatMap((h) => program.icerik(h) ?? []);
-  const tempoHazir = tempoKaynaklari.length === tempolar.length;
+  const tempoOkundu = tempoKaynaklari.length === tempolar.length;
+  const tempoOnbellekten = tempoOkundu && tempoKaynaklari.some((h) => h.onbellekten);
+  const tempoEksik = useEksikOlabilir(tempoOnbellekten, cevrimici);
+  const tempoHazir = tempoOkundu && (!tempoOnbellekten || tempoEksik);
   const claudeaGonder = () => {
     if (!acik || !icerik || !skor) return;
     const sonuc = haftaSonucu(acik, icerik.gorevler, icerik.konular, skor);
     const ek = claudeEki(tempoKaynaklari, konular, durumlar, alan, bugun);
-    void kopyala(`${sonuc}\n${ek}`.trimEnd(), 'Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.');
+    void kopyala(
+      `${sonuc}\n${ek}`.trimEnd(),
+      `Haftanın sonucu kopyalandı. Claude sohbetine yapıştır.${
+        tempoEksik ? ' İnternete ulaşılamadı: eski haftaların sayıları eksik olabilir.' : ''
+      }`,
+    );
   };
   const kopyalanir = gonderilecek && tempoHazir;
   useEffect(() => {
@@ -533,11 +541,6 @@ export function Program(p: Ozellik) {
                 )}
               </>
             )}
-            {dongu.sonraya.length > 0 && (
-              <KapaliSatir baslik="Sonraya" bilgi={`${dongu.sonraya.length} iş`}>
-                <Sonraya uid={uid} isler={dongu.sonraya} buHafta={kapali || !dongu.acik ? null : buHafta} bugun={bugun} />
-              </KapaliSatir>
-            )}
             <KapaliSatir baslik="Yol Haritası" bilgi={yolBilgisi(yol)}>
               <YolHaritasi uid={uid} yol={yol} cevrimici={cevrimici} />
             </KapaliSatir>
@@ -550,6 +553,11 @@ export function Program(p: Ozellik) {
                   hedef={yol.hedef}
                   cevrimici={cevrimici}
                 />
+              </KapaliSatir>
+            )}
+            {dongu.sonraya.length > 0 && (
+              <KapaliSatir baslik="Sonraya" bilgi={`${dongu.sonraya.length} iş`}>
+                <Sonraya uid={uid} isler={dongu.sonraya} buHafta={kapali || !dongu.acik ? null : buHafta} bugun={bugun} />
               </KapaliSatir>
             )}
           </div>

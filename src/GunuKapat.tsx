@@ -185,7 +185,7 @@ function HangiUcu({ uid, dongu, program, buHafta, bugun, cevrimici, haftalar }: 
   const { isler, okunacak } = sorulur
     ? bekleyenIsler(haftalar, program.icerik, dongu.gunler, bugun)
     : { isler: [], okunacak: [] };
-  const [surer, yap] = useTekSefer(`${buHafta?.surum}|${isler.map(gorevBagi).join()}`);
+  const [surer, yap] = useTekSefer(`${buHafta?.surum}|${gunKaydi(dongu, bugun)?.surum}|${isler.map(gorevBagi).join()}`);
   return (
     <>
       <Oku haftalar={okunacak} izle={program.izle} />
@@ -234,7 +234,7 @@ function HangiUcu({ uid, dongu, program, buHafta, bugun, cevrimici, haftalar }: 
           <button
             className="yazi-dugme"
             disabled={surer}
-            onClick={() => void gunYazimi(uid, dongu, bugun, { soruKapandi: true })}
+            onClick={() => yap(() => gunYazimi(uid, dongu, bugun, { soruKapandi: true }))}
           >
             Bugün sorma
           </button>

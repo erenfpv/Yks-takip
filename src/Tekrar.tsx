@@ -13,6 +13,8 @@ export interface TekrarDurumu {
   oneriler: TekrarOnerisi[];
   /** null: şu an başlatılamaz. */
   baslat: ((t: TekrarOnerisi) => void) | null;
+  /** Ortak Cumartesi'de öbür haftada başlatılıp bitmemiş tekrarlar. */
+  oburHaftada: Gorev[];
   /** Bitmemiş bir tekrar işinin konuları; değilse null. */
   acikMi: (g: Gorev) => TekrarOnerisi | null;
   /** Sonucunu sorar. `is`: başlatılmış tekrarın işi. */

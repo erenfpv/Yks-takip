@@ -110,7 +110,9 @@ export function Karne({ uid, alan, dongu, konular, durumlar, program, bugun, buH
                   durum={durumlar.get(s.konu.id)}
                   calistim={dongu.acik ? () => calistimYaz(uid, s.konu) : null}
                   sonGun={sonCalisma(s.konu, gorevler)}
-                  eklendi={bugunku.some((g) => adAnahtari(g.ad) === adAnahtari(gorevAdi(s.konu.ad)))}
+                  eklendi={bugunku.some(
+                    (g) => g.ders === konununDersi(s.konu, alan) && adAnahtari(g.ad) === adAnahtari(gorevAdi(s.konu.ad)),
+                  )}
                   ekle={buHafta ? () => bugunEkle(s.konu) : null}
                   duzelt={dongu.acik ? () => setDuzelt(s.konu.id) : null}
                 />

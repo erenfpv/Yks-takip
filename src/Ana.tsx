@@ -138,12 +138,17 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
     [konular, denemeler.liste, bugun],
   );
   const kodlar = useMemo(() => kodlariTopla(konular.values()), [konular]);
-  // Bugünün işleri okunmadan öneri çıkmaz: başlatılmış tekrar ikinci kez önerilirdi.
-  const tekrarAcik = dongu.acik && !programKapali && (!buHafta || !!program.icerik(buHafta));
+  // Bugünün işleri okunmadan öneri çıkmaz: başlatılmış tekrar ikinci kez önerilirdi. Ortak Cumartesi'de
+  // tekrar öğleden önce, biten haftada başlatılmış olabilir.
+  const bugununHaftalari = (program.haftalar ?? []).filter((h) => h.baslangic <= bugun && bugun <= h.bitis);
+  const bugununHalleri = bugununHaftalari.flatMap((h) => program.icerik(h) ?? []);
+  const tekrarAcik = dongu.acik && !programKapali && bugununHalleri.length === bugununHaftalari.length;
+  const bugununIsleri = bugununHalleri.flatMap((h) => h.gorevler.filter((g) => g.gun === bugun));
+  const acikMi = (g: Gorev) => (dongu.acik && !g.yapildi ? isinTekrari(g, kodlar) : null);
   const bosSira = Math.min(99, Math.max(0, ...bugunku.map((g) => g.sira)) + 1);
   const tekrar: TekrarDurumu = {
     oneriler: tekrarAcik
-      ? bugununTekrarlari(konular.values(), durumlar, bugun, bugunku.flatMap((g) => isinTekrari(g, kodlar) ?? []))
+      ? bugununTekrarlari(konular.values(), durumlar, bugun, bugununIsleri.flatMap((g) => isinTekrari(g, kodlar) ?? []))
       : [],
     baslat:
       gorevBaslat && buHafta
@@ -152,7 +157,8 @@ export function Ana({ uid, eposta, alan }: { uid: string; eposta: string; alan: 
             gorevBaslat({ id, ders, hafta: buHafta.id });
           }
         : null,
-    acikMi: (g) => (dongu.acik && !g.yapildi ? isinTekrari(g, kodlar) : null),
+    oburHaftada: bugununIsleri.filter((g) => g.hafta !== buHafta?.id && acikMi(g)),
+    acikMi,
     bitir: (t, is) => setSonucSor({ tekrar: t, is, gun: is?.gun ?? bugun }),
   };
 

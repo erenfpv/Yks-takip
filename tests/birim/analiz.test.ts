@@ -71,6 +71,7 @@ describe('kaçan soruların içe aktarılması', () => {
       [{ kacanlar: [soru(), soru({ sonuc: 'doğru' })] }, '2. satır: sonucu "yanlış" ya da "boş" olmalı.'],
       [{ kacanlar: [soru({ sebep: 'uykum vardı' })] }, 'sebebi şunlardan biri olmalı'],
       [{ kacanlar: [soru({ sebep: 5 })] }, 'sebebi şunlardan biri olmalı'],
+      [{ kacanlar: [soru({ sebep: '?' })] }, 'sebebi şunlardan biri olmalı'],
       [{ kacanlar: [soru({ no: 'on' })] }, 'soru numarası bir sayı olmalı.'],
       [{ kacanlar: [soru({ not: 5 })] }, 'notu bir yazı olmalı'],
       [{ kacanlar: ['x'] }, 'okunamadı.'],

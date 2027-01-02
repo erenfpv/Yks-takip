@@ -278,6 +278,8 @@ async function calistir(zaman: number, ortam: Ortam): Promise<void> {
   }
   // Günlüğe yalnızca sayılar yazılır.
   console.log(tur, JSON.stringify(sayilar));
+  // Cloudflare'in listesinde satır kırmızı görünsün.
+  if (sayilar.hatali > 0 && sayilar.gonderilen === 0) throw new Error('Hiç bildirim gönderilemedi.');
 }
 
 export default {

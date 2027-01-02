@@ -80,6 +80,8 @@ export function Aktar({ alan, mevcut, internetGerek, dongu, konular, kaydet }: O
     );
     const eklenenler = satirlar.flatMap((_, i) => (eklenen[i] ? [{ deneme: ek[i]!.deneme, analiz: eklenen[i] }] : []));
     const kaybolan = !dongu.acik && satirlar.some((s) => s.veri && analizYaz(s.analiz));
+    /** Kayıtlar daha okunuyor: birazdan kaydedilebilecek kaçan sorular dışarıda kalmasın. */
+    const okunuyor = kaybolan && !dongu.neden;
     const say = (d: string) => durum.filter((x) => x === d).length;
     return (
       <>
@@ -96,8 +98,10 @@ export function Aktar({ alan, mevcut, internetGerek, dongu, konular, kaydet }: O
           .
         </p>
         {kaybolan && (
-          <p className="ikaz">
-            Kaçan sorular ve çıkan konular şimdi kaydedilemez, yalnızca denemeler kaydedilir. {dongu.neden}
+          <p className={okunuyor ? 'soluk' : 'ikaz'}>
+            {okunuyor
+              ? 'Kayıtların okunuyor, birazdan kaydedebilirsin.'
+              : `Kaçan sorular ve çıkan konular şimdi kaydedilemez, yalnızca denemeler kaydedilir. ${dongu.neden}`}
           </p>
         )}
         <ul className="aktar-listesi">
@@ -147,7 +151,7 @@ export function Aktar({ alan, mevcut, internetGerek, dongu, konular, kaydet }: O
         {internetGerek && <InternetGerek />}
         <button
           className="ana-dugme"
-          disabled={internetGerek || gonderildi || yeniler.length + eklenenler.length === 0}
+          disabled={internetGerek || gonderildi || okunuyor || yeniler.length + eklenenler.length === 0}
           onClick={() => {
             setGonderildi(true);
             kaydet(yeniler, eklenenler);

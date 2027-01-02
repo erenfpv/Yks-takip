@@ -4,6 +4,7 @@ import type { Deneme, DenemeTuru, Sonuclar } from '../../src/deneme';
 import { konuKimligi, konulariTopla, type KarneKonusu, type KonuKaydi, type Tekrar } from '../../src/karne';
 import {
   bugununTekrarlari,
+  gelecekTekrarlar,
   isinTekrari,
   kodlariTopla,
   konuDurumlari,
@@ -121,7 +122,7 @@ const kur = (adlar: [ad: string, sebep: Sebep, kez: number, ders?: string][], ka
   const d = deneme(gun);
   const a = analiz(d, adlar.flatMap(([ad, sebep, kez, ders]) => Array.from({ length: kez }, () => kacan(ad, sebep, ders))));
   const konular = konulariTopla([d], [a], kayitlar);
-  return { konular, oner: (bugun: string, isler?: TekrarOnerisi[]) => {
+  return { konular, d, oner: (bugun: string, isler?: TekrarOnerisi[]) => {
     const durumlar = konuDurumlari(konular.values(), [d], g(bugun));
     return bugununTekrarlari(konular.values(), durumlar, g(bugun), isler);
   } };
@@ -157,6 +158,17 @@ it('karma set: aynı dersten üç konu; "Süre yetmedi" yalnız burada gelir', (
   expect(adlar(iki.oner('01-06', [yapilan]))).toEqual(['A']);
   const karmali = kayit('B', [], [], { tekrarlar: Object.fromEntries([tekrar('01-06 4/4', true)]) });
   expect(adlar(kur([...uc, ['D', 'yol', 1]], [karmali]).oner('01-06'))).toEqual([]);
+});
+
+it('önümüzdeki yedi günün tekrarları: "Süre yetmedi" olanlar karma set kurulabiliyorsa sayılır', () => {
+  const gelen = (l: [string, Sebep, number][], bugun: string) => {
+    const { konular, d } = kur(l);
+    return gelecekTekrarlar(konular.values(), konuDurumlari(konular.values(), [d], g(bugun)), g(bugun)).map((k) => k.ad);
+  };
+  const uc: [string, Sebep, number][] = [['A', 'yol', 1], ['B', 'sure', 3], ['C', 'sure', 2]];
+  expect(gelen(uc, '01-04')).toEqual(['B', 'C', 'A']);
+  expect(gelen(uc.slice(0, 2), '01-04')).toEqual(['A']);
+  expect(gelen([...uc.slice(1), ['D', 'sure', 1]], '01-04')).toEqual(['B', 'C', 'D']);
 });
 
 it('tekrarın işi: kimliğinden konuları bulunur, adı değişse de', () => {

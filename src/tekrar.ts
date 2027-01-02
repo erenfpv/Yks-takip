@@ -12,7 +12,7 @@ import {
 import type { Alan } from './dersler';
 import { iyelikli } from './ek';
 import { karneSatirlari, konuKimligi, type KarneKonusu } from './karne';
-import { DERS_SINIRI, gorevAdi, gunFarki, tarihEkle, type Gorev } from './program';
+import { DERS_SINIRI, gorevAdi, gunFarki, tarihEkle } from './program';
 import { SINAV_GUNU } from './sinav';
 
 /** Tekrar kuyruğu. Hiçbir şey saklanmaz: denemelerden, "Çalıştım" günlerinden ve biten tekrarlardan hesaplanır. */
@@ -193,6 +193,16 @@ function kayipSirasi(konular: KarneKonusu[], durumlar: Map<string, KonuDurumu>) 
   };
 }
 
+/** Karma set çıkabilecek dersler: aynı sınavın aynı dersinden en az üç konu. */
+function karmaOlanlar(konular: KarneKonusu[]): KarneKonusu[][] {
+  const dersler = new Map<string, KarneKonusu[]>();
+  for (const k of konular) {
+    const ders = `${k.sinav}|${adAnahtari(k.ders)}`;
+    dersler.set(ders, [...(dersler.get(ders) ?? []), k]);
+  }
+  return [...dersler.values()].filter((l) => l.length >= KARMA.konu);
+}
+
 /**
  * Bugün önerilecek tekrarlar. `isler`: bugün başlatılmış ya da bitirilmiş tekrarların konuları; onlar da
  * günün payından sayılır. Yetişmeyen, hiçbir yere yazılmadan yarına kalır.
@@ -215,12 +225,7 @@ export function bugununTekrarlari(
     return gelis !== null && gelis <= bugun;
   };
   if (yapilan.size === 0) {
-    const dersler = new Map<string, KarneKonusu[]>();
-    for (const k of acik.filter((x) => geldi(x) || durumlar.get(x.id)!.karma)) {
-      const ders = `${k.sinav}|${adAnahtari(k.ders)}`;
-      dersler.set(ders, [...(dersler.get(ders) ?? []), k]);
-    }
-    const setler = [...dersler.values()].filter((l) => l.length >= KARMA.konu).map((l) => l.slice(0, KARMA.konu));
+    const setler = karmaOlanlar(acik.filter((x) => geldi(x) || durumlar.get(x.id)!.karma)).map((l) => l.slice(0, KARMA.konu));
     const toplam = (l: KarneKonusu[]) => l.reduce((t, k) => t + kayip(k), 0);
     const set = setler.reduce<KarneKonusu[] | null>((en, l) => (!en || toplam(l) > toplam(en) ? l : en), null);
     if (set) return [{ konular: set, karma: true }];
@@ -241,10 +246,18 @@ export function gelecekTekrarlar(
   const { sirala } = kayipSirasi(hepsi, durumlar);
   const son = tarihEkle(bugun, 7);
   /** Günü geçmiş olanlar bugün gelmiş sayılır. */
-  const gelis = (k: KarneKonusu) => {
+  const gunu = (k: KarneKonusu) => {
     const g = durumlar.get(k.id)?.gelis;
     return g ? (g < bugun ? bugun : g) : null;
   };
+  // "Süre yetmedi" olan, aynı dersten üçüncü konunun da hazır olduğu gün karma sette gelir.
+  const hazir = (k: KarneKonusu) => (durumlar.get(k.id)?.karma ? bugun : gunu(k));
+  const karmaGunu = new Map<KarneKonusu, string>();
+  for (const l of karmaOlanlar(hepsi.filter((k) => bugun < SINAV_GUNU[k.sinav] && hazir(k) !== null))) {
+    const ucuncu = l.map((k) => hazir(k)!).sort()[KARMA.konu - 1]!;
+    for (const k of l) if (durumlar.get(k.id)!.karma) karmaGunu.set(k, ucuncu);
+  }
+  const gelis = (k: KarneKonusu) => [gunu(k), karmaGunu.get(k)].filter((g) => !!g).sort()[0] ?? null;
   return hepsi
     .filter((k) => gelis(k) !== null && gelis(k)! <= son && gelis(k)! < SINAV_GUNU[k.sinav])
     .sort((a, b) => gelis(a)!.localeCompare(gelis(b)!) || sirala(a, b))
@@ -311,9 +324,6 @@ export function tekrarIsi(t: TekrarOnerisi, gun: string, alan: Alan) {
     ...{ tahmini: tekrarDakikasi(t), hedefSoru: tekrarSorusu(t) },
   };
 }
-
-/** Bitmemiş tekrar işleri "Ekstra"da değil, "Tekrar" başlığında durur. */
-export const suruyorMu = (g: Gorev, kodlar: Map<string, KarneKonusu>): boolean => !g.yapildi && !!isinTekrari(g, kodlar);
 
 // ---- Tuttu mu? ----
 

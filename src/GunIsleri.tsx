@@ -101,7 +101,7 @@ export function GunIsleri({
   const gruplar = [
     { ad: null, liste: evde.filter((g) => g.tur === 'hedef') },
     { ad: 'Okulda', liste: gorevler.filter((g) => g.yer === 'okul') },
-    { ad: 'Tekrar', liste: acikTekrarlar },
+    { ad: 'Tekrar', liste: [...(bugunMu ? tekrar.oburHaftada : []), ...acikTekrarlar] },
     { ad: 'Ekstra', liste: evde.filter((g) => g.tur === 'ekstra') },
     { ad: 'Yetişirse', liste: evde.filter((g) => g.tur === 'yetisirse') },
   ];

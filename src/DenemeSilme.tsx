@@ -6,7 +6,7 @@ import { Pencere } from './Pencere';
 
 interface Ozellik {
   alan: Alan;
-  /** Sorulduğu andaki halleri: arada başka cihazda değişen deneme silinmez, kullanıcıya bildirilir. */
+  /** İkisi de sorulduğu andaki halleri: arada başka cihazda değişen deneme silinmez, kullanıcıya bildirilir. */
   denemeler: Deneme[];
   analizler: Analiz[];
   sil: () => void;

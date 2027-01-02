@@ -88,8 +88,8 @@ async function sifirla(): Promise<void> {
   await deleteInstallations(getInstallations(uygulama));
 }
 
-const sureyle = <T,>(is: Promise<T>): Promise<T> =>
-  Promise.race([is, new Promise<never>((_, olmadi) => setTimeout(() => olmadi(new Error('Süre doldu.')), BEKLEME))]);
+const sureyle = <T,>(is: Promise<T>, ms = BEKLEME): Promise<T> =>
+  Promise.race([is, new Promise<never>((_, olmadi) => setTimeout(() => olmadi(new Error('Süre doldu.')), ms))]);
 
 /** İzin verilince hemen gösterilir. */
 async function ornekGoster(): Promise<void> {
@@ -207,7 +207,7 @@ export function useBildirim(uid: string, dongu: DonguDurumu): BildirimDurumu {
       yereleYaz(null);
       if (cihaz) void kayitSil(uid, 'cihazlar', cihaz);
       // Abonelik cihazda silinir; internet yoksa Firebase'deki kaydı gönderen program temizler.
-      await sureyle(sifirla()).catch((e: unknown) => console.error(e));
+      await sureyle(sifirla(), 5000).catch((e: unknown) => console.error(e));
       setSurer(false);
     },
     kart,

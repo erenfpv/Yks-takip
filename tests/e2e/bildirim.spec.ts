@@ -145,12 +145,15 @@ test('gelen bildirim gösterilir; dokununca açık uygulama Haftalık Programım
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [k] }) => k && al(k.registrationId)),
   );
   await cdp.send('ServiceWorker.enable');
-  await cdp.send('ServiceWorker.deliverPushMessage', {
-    origin: new URL(page.url()).origin,
-    registrationId: await no,
-    data: JSON.stringify({ data: { baslik: 'Bugün için bunlar kaldı', metin: 'Kimya: 1 iş', etiket: 'a' }, from: '1' }),
-  });
-  await expect.poll(() => gorunen(page)).toEqual([['Bugün için bunlar kaldı', 'Kimya: 1 iş']]);
+  // Tarayıcının deneme aracı, yeni açılmışken bildirimi bazen iletmez; aynı etiketli ikincisi ilkinin yerine geçer.
+  await expect(async () => {
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: new URL(page.url()).origin,
+      registrationId: await no,
+      data: JSON.stringify({ data: { baslik: 'Bugün için bunlar kaldı', metin: 'Kimya: 1 iş', etiket: 'a' }, from: '1' }),
+    });
+    await expect.poll(() => gorunen(page), { timeout: 3000 }).toEqual([['Bugün için bunlar kaldı', 'Kimya: 1 iş']]);
+  }).toPass();
 
   await sekme(page, 'Denemelerim');
   await ayarlariAc(page);

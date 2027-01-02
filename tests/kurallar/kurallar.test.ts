@@ -676,6 +676,13 @@ it('kapanan gün, "Sonraya" ve cihaz: eklenir, değişir, iki adımda silinir; b
   }
 });
 
+it('"Hangi üçüyle" çok işi de tek seferde ayırır', async () => {
+  const d = db('ali');
+  const toplu = writeBatch(d);
+  for (let i = 0; i < 60; i++) toplu.set(doc(d, `kullanicilar/ali/sonraya/s${i}`), bekleyen);
+  await assertSucceeds(toplu.commit());
+});
+
 it('biçimi bozuk gün, "Sonraya" ve cihaz kaydı reddedilir', async () => {
   const gunler = [{ gun: '2027-01-05' }, { kapandi: 1 }, { soruKapandi: null }, { birakilan: {} }, { durum: 'x' }, { onceki: 'Z' }, { fazla: 1 }];
   for (const b of gunler) await assertFails(setDoc(doc(db('ali'), GU_YOL), { ...gun, ...b }));

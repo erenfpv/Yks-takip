@@ -214,3 +214,33 @@ test('bugünün programı yoksa tekrar yine görünür, yalnızca sonucu saklan�
   await expect(tekrarlar(page)).toHaveCount(0);
   await esitlendi(page);
 });
+
+test('ortak Cumartesi: öğleden önce başlatılan tekrar öğleden sonra da durur, ikinci kez önerilmez', async ({ page }) => {
+  const CUMARTESI = Date.parse('2027-01-09T11:30:00+03:00');
+  const ikinci = `HAFTA: 09.01.2027 - 16.01.2027
+GÜN: 09.01.2027 Cumartesi | en az 1 saat
+1 | Kimya | Yeni hafta işi | 30 dk | - | Hedef | Ev`;
+  await programliAc(page, PROGRAM, CUMARTESI);
+  await programYaz(page, ikinci);
+  await esitlendi(page);
+  // Açılışta bugünün haftası görünür: öğlene kadar bitendir.
+  await page.reload();
+  await denemeEkle(page, deneme('Örnek 1', '2027-01-02', { kacanlar: [soru('A konusu', yol)] }));
+  await sekme(page, 'Haftalık Programım');
+  await tekrarlar(page).getByRole('button', { name: 'A konusu: Başlat' }).click();
+  await saat(page, CUMARTESI + 20 * DK);
+  await tekrarlar(page).getByRole('button', { name: 'Durdur' }).click();
+  await pencere(page).getByRole('button', { name: 'Daha bitmedi' }).click();
+  await esitlendi(page);
+
+  await saat(page, CUMARTESI + 60 * DK);
+  await page.reload();
+  await expect(satir(page, 'Yeni hafta işi')).toBeVisible();
+  await expect(tekrarlar(page).getByRole('listitem')).toHaveCount(1);
+  await expect(tekrarlar(page).getByRole('listitem')).toContainText('20 dk çalışıldı');
+  await tekrarlar(page).getByRole('checkbox').click();
+  await sonucYaz(page, ['6', '6']);
+  await expect(tekrarlar(page)).toHaveCount(0);
+  await esitlendi(page);
+  await expect(page.locator('.uyari')).toHaveCount(0);
+});

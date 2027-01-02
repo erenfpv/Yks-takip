@@ -78,12 +78,13 @@ export function Denemelerim(ozellik: Ozellik) {
     ac({ sekme: 'denemeler', tur: 'form', eski, ilk: ret?.deneme ?? null, ret: ret?.deneme.surum ?? null });
   };
 
-  const sil = (silinecekler: Deneme[]) => {
+  /** `analizler`: sorulduğu andaki halleri. Arada eklenen kaçan soruyu görmeden silmeyi sunucu reddeder. */
+  const sil = (silinecekler: Deneme[], analizler: Analiz[]) => {
     setBilgi(null);
     for (const d of silinecekler) {
       // Daha önce silinemediyse eski uyarısı kapanır; yine silinemezse yenisi çıkar.
       for (const r of reddedilen) if (r.tur === 'sil' && r.deneme.id === d.id) reddiKapat(uid, r.deneme.surum);
-      denemeSil(uid, d, dongu.analizler.find((a) => a.id === d.id) ?? null);
+      denemeSil(uid, d, analizler.find((a) => a.id === d.id) ?? null);
     }
   };
 
@@ -216,9 +217,9 @@ export function Denemelerim(ozellik: Ozellik) {
               dongu={dongu}
               konular={konular}
               duzelt={formuAc}
-              sil={(d) => {
+              sil={(d, analizler) => {
                 kapat();
-                sil([d]);
+                sil([d], analizler);
               }}
             />
           )}
@@ -498,13 +499,13 @@ interface ListeOzelligi {
   analizler: Analiz[];
   kapali: boolean;
   ac: (id: string) => void;
-  sil: (silinecekler: Deneme[]) => void;
+  sil: (silinecekler: Deneme[], analizler: Analiz[]) => void;
 }
 
 function DenemeListesi({ liste, alan, analizler, kapali, ac, sil }: ListeOzelligi) {
   /** İşaretlenen kimlikler. null: seçim kapalı. */
   const [secim, setSecim] = useState<string[] | null>(null);
-  const [silinecekler, setSilinecekler] = useState<Deneme[] | null>(null);
+  const [silinecekler, setSilinecekler] = useState<{ denemeler: Deneme[]; analizler: Analiz[] } | null>(null);
   const sirali = [...liste].reverse();
   // İşaretliyken başka cihazda silinen deneme artık sayılmaz.
   const secililer = sirali.filter((d) => secim?.includes(d.id));
@@ -578,7 +579,7 @@ function DenemeListesi({ liste, alan, analizler, kapali, ac, sil }: ListeOzellig
           <button
             className="tehlike"
             disabled={kapali || secililer.length === 0}
-            onClick={() => setSilinecekler(secililer)}
+            onClick={() => setSilinecekler({ denemeler: secililer, analizler })}
           >
             {secililer.length === 0 ? 'Sil' : `${secililer.length} denemeyi sil`}
           </button>
@@ -588,12 +589,11 @@ function DenemeListesi({ liste, alan, analizler, kapali, ac, sil }: ListeOzellig
       {silinecekler && (
         <DenemeSilme
           alan={alan}
-          denemeler={silinecekler}
-          analizler={analizler}
+          {...silinecekler}
           sil={() => {
             setSilinecekler(null);
             setSecim(null);
-            sil(silinecekler);
+            sil(silinecekler.denemeler, silinecekler.analizler);
           }}
           vazgec={() => setSilinecekler(null)}
         />

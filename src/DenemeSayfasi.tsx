@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Analiz } from './analiz';
 import {
   girilenler,
   net,
@@ -30,11 +31,11 @@ interface Ozellik {
   dongu: DonguDurumu;
   konular: Map<string, KarneKonusu>;
   duzelt: (d: Deneme) => void;
-  sil: (d: Deneme) => void;
+  sil: (d: Deneme, analizler: Analiz[]) => void;
 }
 
 export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, duzelt, sil }: Ozellik) {
-  const [silinecek, setSilinecek] = useState<Deneme | null>(null);
+  const [silinecek, setSilinecek] = useState<{ deneme: Deneme; analizler: Analiz[] } | null>(null);
   if (!d) return <p className="soluk">Bu deneme silinmiş.</p>;
 
   const dersler = sinavDersleri(sinavi(d.tur), alan);
@@ -53,7 +54,7 @@ export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, du
           <span className="buyuk">{toplam === null ? '–' : netYaz(toplam)}</span> toplam net
         </p>
         {/* Üstte durur: grafiklerin ya da uzun bir notun altında kalınca telefonda görünmüyordu. */}
-        <button className="tehlike" disabled={kapali} onClick={() => setSilinecek(d)}>
+        <button className="tehlike" disabled={kapali} onClick={() => setSilinecek({ deneme: d, analizler: dongu.analizler })}>
           Sil
         </button>
         {d.not && <p className="deneme-notu">{d.not}</p>}
@@ -126,11 +127,11 @@ export function DenemeSayfasi({ uid, alan, deneme: d, kapali, dongu, konular, du
       {silinecek && (
         <DenemeSilme
           alan={alan}
-          denemeler={[silinecek]}
-          analizler={dongu.analizler}
+          denemeler={[silinecek.deneme]}
+          analizler={silinecek.analizler}
           sil={() => {
             setSilinecek(null);
-            sil(silinecek);
+            sil(silinecek.deneme, silinecek.analizler);
           }}
           vazgec={() => setSilinecek(null)}
         />

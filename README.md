@@ -46,7 +46,7 @@ Bu dosya bütün kayıtlarına erişir. Kimseye gönderme; GitHub'a, sohbete ya 
 1. [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) adresinde ücretsiz hesap aç. Kart bilgisi gerekmez.
 2. Soldan **Workers & Pages**'e gir, **Create application**'a (ya da **Create**) bas. **Hello World** seçeneğini seç. Ad kutusuna `yks-bildirim` yaz, **Deploy**.
 3. **Edit code**'a bas. Açılan ekranda soldaki yazının tamamını sil.
-4. [bildirim/worker.js](bildirim/worker.js) dosyasını aç, sağ üstteki kopyalama simgesine (**Copy raw file**) bas. Kopyaladığını Cloudflare'deki boş alana yapıştır, **Deploy**'a bas.
+4. [bildirim/worker.js](bildirim/worker.js) dosyasını aç, sağ üstteki kopyalama simgesine (**Copy raw file**) bas. Kopyaladığını Cloudflare'deki boş alana yapıştır, **Deploy**'a bas. Sağdaki önizlemede hata yazısı çıkarsa önemseme: bu programın sayfası yoktur, yalnızca saatinde çalışır.
 
 **E. Gizli anahtarı Cloudflare'e ver**
 1. `yks-bildirim` sayfasına dön, **Settings → Variables and Secrets → Add**.
@@ -62,6 +62,8 @@ Bu dosya bütün kayıtlarına erişir. Kimseye gönderme; GitHub'a, sohbete ya 
 Saatlerin devreye girmesi 15 dakikayı bulabilir.
 
 **G. Telefonda aç.** Uygulamada sağ üstteki simge → **Bildirimler → Bildirimleri aç**. iPhone'da uygulamayı önce ana ekrana ekle, oradan aç. Hemen bir örnek bildirim görürsün.
+
+**"Bildirimler açılamadı" yazıyorsa** ve internetin çalışıyorsa genel anahtar eksik yapıştırılmıştır: B bölümünü yinele (`genel` içindeki `bildirim` kaydında `anahtar` alanını düzelt).
 
 **Gelmezse:** Cloudflare'de **Settings → Trigger Events → View events**'e bak. Kırmızı satır varsa çoğunlukla gizli anahtar eksik yapıştırılmıştır: E adımını yinele. Satırlar yeşilse o gün işin bitmiş ya da programın boş olabilir. Yeni kurulan programın ilk satırları yarım saat sonra görünür.
 

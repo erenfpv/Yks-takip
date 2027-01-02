@@ -746,6 +746,7 @@ async function calistir(zaman, ortam) {
 		}
 	}
 	console.log(tur, JSON.stringify(sayilar));
+	if (sayilar.hatali > 0 && sayilar.gonderilen === 0) throw new Error("Hiç bildirim gönderilemedi.");
 }
 var kaynak_default = { scheduled: (olay, ortam) => calistir(olay.scheduledTime, ortam) };
 export { kaynak_default as default };

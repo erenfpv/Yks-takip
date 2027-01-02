@@ -35,7 +35,12 @@ interface Ozellik {
   konular: Map<string, KarneKonusu>;
 }
 
-type Acik = { tur: 'kacan'; id: string | null } | { tur: 'konu'; id: string | null };
+/** `id` null: yeni satır. `analiz`: pencere açıldığı andaki hal. */
+interface Acik {
+  tur: keyof AnalizVerisi;
+  id: string | null;
+  analiz: Analiz | null;
+}
 
 /** "2 doğru, 1 boş" */
 const sonucYaz = ({ d, y, b }: CikanKonu): string =>
@@ -49,6 +54,13 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
   const sinav = sinavi(deneme.tur);
   const kacanlar = Object.entries(veri.kacanlar).sort(([, a], [, b]) => kacanSirasi(sinav, alan)(a, b));
   const cikanlar = Object.entries(veri.konular).sort(([, a], [, b]) => cikanSirasi(sinav, alan)(a, b));
+  const pencereAc = (tur: Acik['tur'], id: string | null) => setAcik({ tur, id, analiz });
+  function satirYaz<K extends Acik['tur']>({ id, analiz: acilis }: Acik, tur: K, satir: AnalizVerisi[K][string] | null) {
+    // Satır, pencere açıkken başka cihazda değiştiyse görülmemiş halin üstüne yazılmaz: açılıştaki hale dayanan
+    // değişikliği sunucu reddeder, uyarısı çıkar.
+    const degisti = id !== null && !ayniMi(acilis?.[tur][id] ?? null, analiz?.[tur][id] ?? null);
+    void analizSatiri(uid, deneme.id, degisti ? acilis : analiz, tur, id, satir);
+  }
   const uyari = kacanUyarisi(Object.values(veri.kacanlar), deneme.sonuclar, sinav, alan);
 
   return (
@@ -56,7 +68,7 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
       <section className="kutu soru-karti" aria-label="Kaçan sorular">
         <div className="kart-basi">
           <h2>Kaçan sorular</h2>
-          <button className="kucuk-dugme" disabled={!dongu.acik} onClick={() => setAcik({ tur: 'kacan', id: null })}>
+          <button className="kucuk-dugme" disabled={!dongu.acik} onClick={() => pencereAc('kacanlar', null)}>
             Soru ekle
           </button>
         </div>
@@ -71,7 +83,7 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
               className="soru-satiri"
               disabled={!dongu.acik}
               aria-label={`${s.ders}${s.no ? ` ${s.no}. soru` : ''}, ${s.konu}: Düzelt`}
-              onClick={() => setAcik({ tur: 'kacan', id })}
+              onClick={() => pencereAc('kacanlar', id)}
             >
               <span className="soru-no">{s.no ?? '–'}</span>
               <span className="gorev-govde">
@@ -88,7 +100,7 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
       <section className="kutu soru-karti" aria-label="Çıkan konular">
         <div className="kart-basi">
           <h2>Çıkan konular</h2>
-          <button className="kucuk-dugme" disabled={!dongu.acik} onClick={() => setAcik({ tur: 'konu', id: null })}>
+          <button className="kucuk-dugme" disabled={!dongu.acik} onClick={() => pencereAc('konular', null)}>
             Konu ekle
           </button>
         </div>
@@ -101,7 +113,7 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
               className="soru-satiri konu"
               disabled={!dongu.acik}
               aria-label={`${k.ders}, ${k.konu}: Düzelt`}
-              onClick={() => setAcik({ tur: 'konu', id })}
+              onClick={() => pencereAc('konular', id)}
             >
               <span>{k.konu}</span>
               <span className="soluk">{sonucYaz(k)}</span>
@@ -110,28 +122,28 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
         </Dersler>
       </section>
 
-      {acik?.tur === 'kacan' && (
+      {acik?.tur === 'kacanlar' && (
         <KacanPenceresi
           alan={alan}
           sinav={sinav}
-          eski={acik.id ? (veri.kacanlar[acik.id] ?? null) : null}
+          eski={acik.id ? (acik.analiz?.kacanlar[acik.id] ?? null) : null}
           sonraki={siradaki(veri.kacanlar)}
           dolu={kacanlar.length >= ANALIZ_SINIRI}
           konular={konular}
-          kaydet={(s) => void satirYaz(uid, deneme.id, analiz, 'kacanlar', acik.id, s)}
+          kaydet={(s) => satirYaz(acik, 'kacanlar', s)}
           kapat={() => setAcik(null)}
         />
       )}
-      {acik?.tur === 'konu' && (
+      {acik?.tur === 'konular' && (
         <KonuPenceresi
           alan={alan}
           sinav={sinav}
-          eski={acik.id ? (veri.konular[acik.id] ?? null) : null}
+          eski={acik.id ? (acik.analiz?.konular[acik.id] ?? null) : null}
           sonraki={siradaki(veri.konular)}
           dolu={cikanlar.length >= ANALIZ_SINIRI}
           digerleri={cikanlar.filter(([id]) => id !== acik.id).map(([, k]) => k)}
           konular={konular}
-          kaydet={(k) => void satirYaz(uid, deneme.id, analiz, 'konular', acik.id, k)}
+          kaydet={(k) => satirYaz(acik, 'konular', k)}
           kapat={() => setAcik(null)}
         />
       )}
@@ -142,7 +154,7 @@ export function KacanSorular({ uid, alan, deneme, dongu, konular }: Ozellik) {
 const siradaki = (m: Record<string, { sira: number }>) => Math.max(-1, ...Object.values(m).map((x) => x.sira)) + 1;
 
 /** `satir` null ise silinir. Öbür satırlara dokunulmaz. */
-function satirYaz<K extends keyof AnalizVerisi>(
+function analizSatiri<K extends keyof AnalizVerisi>(
   uid: string,
   denemeId: string,
   eski: Analiz | null,
