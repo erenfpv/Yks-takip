@@ -226,6 +226,7 @@ export function useYolHaritasi(uid: string): YolDurumu {
     hata,
     yenidenDene() {
       setHata(false);
+      setAdimlar(null);
       setDeneme((n) => n + 1);
     },
   };

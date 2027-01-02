@@ -109,6 +109,16 @@ test('yol haritası kuralı yapıştırılmamışsa: yalnız o bölüm ve hedef 
     await page.getByLabel('Grup').fill('Örnek grup');
     await page.getByRole('button', { name: 'Ekle', exact: true }).click();
     await expect(yol.getByRole('listitem')).toContainText('Bekleyen adım');
+    // Okumanın reddi yazmanınkinden önce gelir: listede kaydedilmemiş adım takılı kalır, kart ona "kayıtlı" dememelidir.
+    const okunamadi = page.getByRole('heading', { name: 'Yol haritasına ulaşılamadı' });
+    await page.route(
+      /\/Write\/channel/,
+      async (istek) => {
+        await okunamadi.waitFor({ timeout: 25_000 });
+        await istek.continue();
+      },
+      { times: 1 },
+    );
     await page.context().setOffline(false);
     const ret = page.locator('.uyari').filter({ hasText: 'Yol haritasındaki değişiklik kaydedilemedi' });
     await expect(ret).toContainText('Bekleyen adım', { timeout: 25_000 });
